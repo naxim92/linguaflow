@@ -1,6 +1,6 @@
 # Decks — требования к локальному Docker Compose
 
-**Статус:** `DRAFT`
+**Статус:** `APPROVED`
 
 ## Цель
 
