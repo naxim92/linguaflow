@@ -11,8 +11,11 @@ Decks API design artifacts:
 ## Running tests
 
 The repository currently has no application implementation. The runnable suite
-checks the Decks OpenAPI contract, including duplicate YAML keys, route mapping,
-and selected schema decisions. Install the test dependencies in a virtual
+checks the Decks OpenAPI contract statically: duplicate YAML keys, OpenAPI 3.1
+validity, every declared route/method/operation ID, parameters, response
+statuses and media types, shared Problem Details error responses, and
+representative valid/invalid payloads for each schema (session filters, answer
+and rating validation, next-card variants, nullable progress rates). Install the test dependencies in a virtual
 environment, then run pytest:
 
 ```sh

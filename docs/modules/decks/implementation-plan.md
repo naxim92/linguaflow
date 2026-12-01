@@ -1,6 +1,6 @@
 # Decks — test implementation plan
 
-**Status:** `READY FOR CLAUDE`
+**Status:** `IN REVIEW`
 
 ## Handoff scope
 
