@@ -15,7 +15,7 @@ Use `Decks` as the agreed top-level domain model/module name. The storage model 
 - Vocabulary item: learning language, word, CEFR level, part of speech, tags, active/content state.
 - Locale-specific accepted translation strings for each vocabulary item.
 - Module settings: daily unique-word limit and near-answer error threshold.
-- Daily batch: user, learning language, local date, CEFR snapshot, generated quota, and progress state.
+- Daily batch: user, learning language, device-local date, IANA device timezone ID, CEFR snapshot, generated quota, and progress state.
 - Session: batch, selected filters, interface-locale snapshot, status, and timestamps.
 - Card presentation: session/batch, vocabulary item, order, presentation state, and timestamps; unique per user/batch/vocabulary item.
 - Answer assessment: submitted text, result, distance/error percentage, selected accepted answer, and timestamp.
@@ -43,7 +43,8 @@ OpenAPI schemas are the client contract. Validate context and all input server-s
 - Persist the CEFR and interface-locale snapshots used for the batch/session so a later global setting change cannot rewrite existing practice.
 - Persist answer evaluation and card state transactionally. Make answer and rating writes idempotent so retries do not duplicate attempts/events.
 - When no matching item remains under the selected filters, return a distinct no-eligible-content result. Do not broaden filters implicitly.
-- Define daily local date using the application's global timezone context; this source remains to be confirmed.
+- The client determines the current local date and day boundary using the device's regional timezone settings, and sends the IANA timezone ID plus local date with daily-batch operations. Persist both values on the batch; enforce the quota against that date. The timezone source is device regional settings, not a global application setting.
+- A session's interface locale is fixed when the session is created. If the global locale changes, existing sessions continue using their saved locale; newly created sessions use the new locale.
 
 ## Answer evaluation
 
@@ -57,7 +58,7 @@ Store the threshold in module configuration. The initial release may change it v
 
 ## Selection and progress
 
-Selection uses the current learning language, batch's CEFR snapshot, and session filters, excludes all vocabulary already presented in that daily batch, then combines progress-based priority with a mixed/random component. Correctness and difficulty rating both affect future priority. The exact formula must be settled before implementation and should be isolated from session/API code.
+Selection uses the current learning language, batch's CEFR snapshot, session filters, and session's interface-locale snapshot, and excludes all vocabulary already presented in that daily batch. For each eligible word, use the latest assessment for that user, learning language, and CEFR level, regardless of interface locale. Map outcomes to error scores (`exact=0`, `near=0.5`, `incorrect=1`); map rating to `(rating-1)/4`, using `0.5` when there is no rating. An item with no assessment has neutral priority `0.5`. Calculate `priority_score = 0.7 * error_score + 0.3 * difficulty_score`, then select with weight `1 + 9 * priority_score`. Keep this policy in a domain service, not session/API code.
 
 The daily batch limit is an administrator-controlled count of unique words first presented. It applies across sessions for the same user, learning language, and local date. Interface locale and CEFR do not create additional quota.
 

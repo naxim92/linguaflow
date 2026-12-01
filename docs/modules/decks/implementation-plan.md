@@ -1,34 +1,41 @@
-# Decks — implementation plan
+# Decks — test implementation plan
 
-**Status:** `DRAFT`
+**Status:** `READY FOR CLAUDE`
 
-This packet records design only. The user requested documentation, not application implementation. Do not start implementation from this plan.
+## Handoff scope
+
+Implement the test suite before implementing Decks application behavior. This handoff covers test tooling and executable tests derived directly from the OpenAPI contract. Do not implement API handlers, domain behavior, database schema, or frontend code in this task.
+
+Domain, HTTP behavior, and PostgreSQL acceptance scenarios are recorded in [`api-test-plan.md`](./api-test-plan.md). Keep them as the source for later test-first backend work; do not fake application behavior with test-only stubs to make those scenarios pass.
 
 ## Repository findings
 
-- The repository currently contains project/workflow Markdown documentation and no application source tree or established runtime/build commands.
-- `CLAUDE.md` and `docs/ai-workflow/README.md` define a design packet and explicit user review gate before implementation.
-- The proposed Python/FastAPI backend, React/TypeScript/Vite frontend, PostgreSQL, Liquibase, and Docker packaging are design choices; they are not existing repository conventions.
+- There is no application source tree, backend package, established runtime command, or test database setup.
+- The backend stack in the design is Python/FastAPI with PostgreSQL and Liquibase; frontend is React/TypeScript/Vite.
+- Pytest and the OpenAPI contract validator are configured in the repository root. The current suite can run without application code or Docker.
 
-## Documentation deliverables
+## Test tooling
 
-- [x] `brief.md` records user problem, intended outcome, scope, and exclusions.
-- [x] `spec.md` records behavior, boundaries, data, comparison, daily quota, progress, acceptance criteria, and open decisions.
-- [x] `backend.md` records API/backend responsibilities, persistence, migrations, configuration, and observability.
-- [x] `frontend.md` records the web interaction, API boundary, state behavior, and accessibility expectations.
-- [x] `decisions.md` records agreed product and architecture decisions.
+- Python 3.12 or newer.
+- Pytest with project configuration in `pyproject.toml`.
+- `ruamel.yaml` to reject duplicate YAML mapping keys.
+- `openapi-spec-validator` to validate the OpenAPI 3.1 document.
+- Test dependencies are listed in `requirements-test.txt`; run instructions are in the root `README.md`.
 
-## Future implementation planning tasks
+## Tasks
 
-These tasks are placeholders for a later approved implementation plan, not authorization to implement now.
+1. Review the existing OpenAPI contract tests and extend coverage for every declared operation, method, parameter, response status, and reusable error schema that can be checked without running the application.
+2. Add static schema checks for the agreed routes, session filters, answer/rating validation, next-card variants, and idempotency declarations from `api-test-plan.md`.
+3. Keep the suite runnable with `python -m pytest` and `python -m pytest -m contract`; do not introduce application or database dependencies into the contract-only suite.
+4. Report the exact commands run and results. Leave HTTP, domain, and PostgreSQL tests as planned scenarios until their application interfaces and database fixture exist.
 
-1. Resolve the open decisions in `decisions.md`, particularly scheduling weights and daily timezone.
-2. Inspect and agree on the initial repository layout and local Docker Compose experience.
-3. Design the versioned API schemas and PostgreSQL data model against `spec.md`.
-4. Implement migrations, reproducible development seed data, and the backend API.
-5. Implement the separate web client against the API contract.
-6. Define agreed checks for the acceptance criteria and package backend/frontend images.
+## Acceptance checks
+
+- Duplicate YAML keys fail the contract suite.
+- The OpenAPI 3.1 validator accepts the complete specification.
+- Contract tests fail when a documented route, schema property, status, or selected decision changes unexpectedly.
+- The full current test command runs without FastAPI or PostgreSQL installed.
 
 ## Handoff gate
 
-**Current state:** `DRAFT` — documentation is available for review. No implementation approval is implied. After review and closure of blocking decisions, update this packet to `READY FOR REVIEW`; only after explicit user approval may the implementation plan become `READY FOR CLAUDE`.
+**Current state:** `READY FOR CLAUDE` for test implementation only. The user approved this test task. The Decks application remains unimplemented and is outside this handoff.

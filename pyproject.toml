@@ -1,0 +1,10 @@
+[tool.pytest.ini_options]
+minversion = "8.3"
+testpaths = ["tests"]
+addopts = ["--strict-markers", "-ra"]
+markers = [
+  "contract: validates the OpenAPI contract and its declared routes/schemas",
+  "unit: tests deterministic domain logic without external services",
+  "api: exercises the HTTP API",
+  "postgres: requires a PostgreSQL test database",
+]

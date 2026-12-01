@@ -6,7 +6,7 @@
 
 Use React, TypeScript, and Vite for the browser client. Build it as a separate Docker image from the API, serving the compiled static application. The frontend talks only to the versioned Decks backend API; it does not access PostgreSQL or duplicate answer comparison, scheduling, or daily-limit logic.
 
-Global application context supplies user identity/session credentials, learning language, interface locale, and current CEFR level. Until global authentication exists, standalone development supplies the fixed test identity through a replaceable development configuration. The client should not own these global settings.
+Global application context supplies user identity/session credentials, learning language, interface locale, and current CEFR level. The client also reads the device's regional timezone setting to determine the local calendar date for the daily batch and sends that date with the device's IANA timezone ID to the backend. Until global authentication exists, standalone development supplies the fixed test identity through a replaceable development configuration. The client should not own the application-wide settings.
 
 ## Screens and interaction
 
@@ -38,7 +38,8 @@ Global application context supplies user identity/session credentials, learning 
 - Keep a pending answer/rating available while retrying transient failures; show whether the backend confirmed the save.
 - Prevent duplicate submit interaction while a request is pending. Use backend idempotency support for retries.
 - If learning language or CEFR changes globally, request context afresh. Existing batch/session resumes with its saved CEFR snapshot as returned by the backend.
-- If interface locale changes, use the new global locale for a new session; an existing session uses its locale snapshot unless the API explicitly supports continuing with a newly selected locale. The server returns content in the locale associated with the session.
+- If interface locale changes, use the new global locale for a new session. An open session continues using the locale snapshot from its creation until it ends. The server returns content in the locale associated with the session.
+- Determine the current daily date from the device's regional timezone settings. Send the IANA timezone ID and local date with daily-batch requests so the backend can enforce and persist the same day boundary.
 - Do not locally transform answer strings before submission. Whitespace and punctuation are significant; case handling is performed by the backend.
 
 ## Accessibility and presentation

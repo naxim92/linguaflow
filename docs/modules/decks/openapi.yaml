@@ -21,13 +21,14 @@ paths:
       tags: [Daily batch]
       operationId: getCurrentDailyBatch
       summary: Read today's unique-word allowance
-      description: Read-only. If no batch has been created today, return zero used and the configured quota.
+      description: Read-only. The client supplies today's local date and device timezone. If no batch exists for that date, return zero used and the configured quota.
       parameters:
         - $ref: '#/components/parameters/UserId'
         - $ref: '#/components/parameters/LearningLanguage'
         - $ref: '#/components/parameters/InterfaceLocale'
         - $ref: '#/components/parameters/CefrLevel'
-        - $ref: '#/components/parameters/ApplicationTimezone'
+        - $ref: '#/components/parameters/DeviceTimezone'
+        - $ref: '#/components/parameters/LocalDate'
       responses:
         '200':
           description: Current daily allowance status.
@@ -53,10 +54,11 @@ paths:
         - $ref: '#/components/parameters/LearningLanguage'
         - $ref: '#/components/parameters/InterfaceLocale'
         - $ref: '#/components/parameters/CefrLevel'
-        - $ref: '#/components/parameters/ApplicationTimezone'
+        - $ref: '#/components/parameters/DeviceTimezone'
+        - $ref: '#/components/parameters/LocalDate'
         - name: status
           in: query
-          description: Optional session status filter.
+          description: Optional session status filter. An unsupported value returns 400 INVALID_FILTER.
           schema:
             $ref: '#/components/schemas/SessionStatus'
       responses:
@@ -80,33 +82,6 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '503':
           $ref: '#/components/responses/Unavailable'
-  /filters:
-    get:
-      tags: [Sessions]
-      operationId: getAvailableFilters
-      summary: List available session filter values
-      description: Returns filter options for the current learning language and CEFR context.
-      parameters:
-        - $ref: '#/components/parameters/UserId'
-        - $ref: '#/components/parameters/LearningLanguage'
-        - $ref: '#/components/parameters/InterfaceLocale'
-        - $ref: '#/components/parameters/CefrLevel'
-        - $ref: '#/components/parameters/ApplicationTimezone'
-      responses:
-        '200':
-          description: Available tag and part-of-speech values.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AvailableFilters'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '503':
-          $ref: '#/components/responses/Unavailable'
     post:
       tags: [Sessions]
       operationId: createSession
@@ -117,7 +92,8 @@ paths:
         - $ref: '#/components/parameters/LearningLanguage'
         - $ref: '#/components/parameters/InterfaceLocale'
         - $ref: '#/components/parameters/CefrLevel'
-        - $ref: '#/components/parameters/ApplicationTimezone'
+        - $ref: '#/components/parameters/DeviceTimezone'
+        - $ref: '#/components/parameters/LocalDate'
       requestBody:
         required: true
         content:
@@ -141,6 +117,34 @@ paths:
           $ref: '#/components/responses/ValidationError'
         '503':
           $ref: '#/components/responses/Unavailable'
+  /filters:
+    get:
+      tags: [Sessions]
+      operationId: getAvailableFilters
+      summary: List available session filter values
+      description: Returns filter options for the current learning language and CEFR context.
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - $ref: '#/components/parameters/LearningLanguage'
+        - $ref: '#/components/parameters/InterfaceLocale'
+        - $ref: '#/components/parameters/CefrLevel'
+        - $ref: '#/components/parameters/DeviceTimezone'
+        - $ref: '#/components/parameters/LocalDate'
+      responses:
+        '200':
+          description: Available tag and part-of-speech values.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AvailableFilters'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /sessions/{sessionId}:
     get:
       tags: [Sessions]
@@ -152,7 +156,8 @@ paths:
         - $ref: '#/components/parameters/LearningLanguage'
         - $ref: '#/components/parameters/InterfaceLocale'
         - $ref: '#/components/parameters/CefrLevel'
-        - $ref: '#/components/parameters/ApplicationTimezone'
+        - $ref: '#/components/parameters/DeviceTimezone'
+        - $ref: '#/components/parameters/LocalDate'
       responses:
         '200':
           description: Session state, including a current assigned card if one is awaiting an answer.
@@ -175,14 +180,15 @@ paths:
       tags: [Cards]
       operationId: reserveNextCard
       summary: Reserve the next eligible card
-      description: State-changing operation. The response distinguishes completion, exhausted quota, and no content matching filters.
+      description: State-changing operation. The response uses HTTP 200 for a reserved card and for normal terminal outcomes (`session_complete`, `daily_limit_reached`, `no_matching_words`). HTTP 404/409 are reserved for missing resources or invalid state transitions.
       parameters:
         - $ref: '#/components/parameters/SessionId'
         - $ref: '#/components/parameters/UserId'
         - $ref: '#/components/parameters/LearningLanguage'
         - $ref: '#/components/parameters/InterfaceLocale'
         - $ref: '#/components/parameters/CefrLevel'
-        - $ref: '#/components/parameters/ApplicationTimezone'
+        - $ref: '#/components/parameters/DeviceTimezone'
+        - $ref: '#/components/parameters/LocalDate'
       responses:
         '200':
           description: A card was assigned or the session has no further card in its current state.
@@ -207,14 +213,15 @@ paths:
       tags: [Cards]
       operationId: submitAnswer
       summary: Submit and assess an answer
-      description: Persist the answer and its server-computed assessment atomically. Retries must reuse the same Idempotency-Key and payload.
+      description: Persist one assessment per card atomically. The idempotency key is scoped to the user and operation; its request fingerprint includes cardId and parsed JSON field values. Retries must reuse the same key and request values. Reusing a key with any different card or answer returns 409. A new key for an already assessed card returns 409 CARD_ALREADY_ASSESSED.
       parameters:
         - $ref: '#/components/parameters/CardId'
         - $ref: '#/components/parameters/UserId'
         - $ref: '#/components/parameters/LearningLanguage'
         - $ref: '#/components/parameters/InterfaceLocale'
         - $ref: '#/components/parameters/CefrLevel'
-        - $ref: '#/components/parameters/ApplicationTimezone'
+        - $ref: '#/components/parameters/DeviceTimezone'
+        - $ref: '#/components/parameters/LocalDate'
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
@@ -255,7 +262,8 @@ paths:
         - $ref: '#/components/parameters/LearningLanguage'
         - $ref: '#/components/parameters/InterfaceLocale'
         - $ref: '#/components/parameters/CefrLevel'
-        - $ref: '#/components/parameters/ApplicationTimezone'
+        - $ref: '#/components/parameters/DeviceTimezone'
+        - $ref: '#/components/parameters/LocalDate'
       requestBody:
         required: true
         content:
@@ -293,11 +301,12 @@ paths:
         - $ref: '#/components/parameters/LearningLanguage'
         - $ref: '#/components/parameters/InterfaceLocale'
         - $ref: '#/components/parameters/CefrLevel'
-        - $ref: '#/components/parameters/ApplicationTimezone'
+        - $ref: '#/components/parameters/DeviceTimezone'
+        - $ref: '#/components/parameters/LocalDate'
         - name: period
           in: query
           required: true
-          description: Current calendar day, ISO week (Monday–Sunday), or calendar month in the supplied timezone.
+          description: Current calendar day, ISO week (Monday–Sunday), or calendar month in the supplied device timezone and local date.
           schema:
             type: string
             enum: [day, week, month]
@@ -354,14 +363,22 @@ components:
       description: Current global CEFR level. Existing daily batches use their saved level snapshot.
       schema:
         $ref: '#/components/schemas/CefrLevel'
-    ApplicationTimezone:
-      name: X-Application-Timezone
+    DeviceTimezone:
+      name: X-Device-Timezone
       in: header
       required: true
-      description: IANA timezone used for daily batch boundaries and calendar history periods.
+      description: IANA timezone ID read by the client from the device's regional settings.
       schema:
         type: string
         examples: [Europe/Belgrade]
+    LocalDate:
+      name: X-Local-Date
+      in: header
+      required: true
+      description: Current calendar date calculated by the client in X-Device-Timezone, formatted as YYYY-MM-DD.
+      schema:
+        type: string
+        format: date
     SessionId:
       name: sessionId
       in: path
@@ -380,14 +397,14 @@ components:
       name: Idempotency-Key
       in: header
       required: true
-      description: Client-generated opaque key, reused only for retries of the same answer payload.
+      description: Client-generated opaque key, unique per user and operation; reuse only for retries of the identical card and answer payload. Retained for the lifetime of the assessment.
       schema:
         type: string
         minLength: 1
         maxLength: 200
   responses:
     BadRequest:
-      description: Invalid or missing request context or malformed filter.
+      description: Invalid or missing request context or malformed filter, including an unsupported session status.
       content:
         application/problem+json:
           schema:
@@ -480,16 +497,17 @@ components:
           items:
             type: string
             minLength: 1
+        parts_of_speech:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            minLength: 1
     AvailableFilters:
       type: object
       required: [tags, parts_of_speech]
       properties:
         tags:
-          type: array
-          uniqueItems: true
-          items:
-            type: string
-        parts_of_speech:
           type: array
           uniqueItems: true
           items:
@@ -613,7 +631,7 @@ components:
       properties:
         answer:
           type: string
-          description: Submitted text is compared after Unicode case folding only; whitespace and punctuation are significant.
+          description: Submitted text is compared after Unicode case folding only; whitespace and punctuation are significant. An empty string is valid and assesses as incorrect because canonical answers must be non-empty.
           maxLength: 5000
     AnswerAssessment:
       type: object

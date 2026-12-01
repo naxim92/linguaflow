@@ -18,10 +18,15 @@
 | D-012 | Use Python/FastAPI for the proposed backend and React/TypeScript/Vite for web. | User approved these choices for the design. |
 | D-013 | Use PostgreSQL; Liquibase is the proposed migration mechanism, with reproducible test-data loading kept separate from production content. | Makes schema changes controlled and test datasets reproducible. |
 | D-014 | Use shared structured logging with multiple configurable destinations; Decks does not own sink configuration. | Makes logging uniform across future modules and avoids coupling to Elasticsearch or disk. |
+| D-015 | The client uses the device's regional timezone settings to determine the daily calendar date and sends the IANA timezone ID and local date to the backend. | Daily allowance follows the learner's device-local day boundary. |
+| D-016 | An open session keeps the interface locale selected at session creation; new sessions use the current global locale. | Prevents a prompt-language change from altering an in-progress session. |
+| D-017 | An unsupported session `status` query value returns `400 INVALID_FILTER`. | Treats an invalid filter consistently with the API's malformed-filter error contract. |
+| D-018 | Review priority is `0.7 * error_score + 0.3 * difficulty_score`, with weighted-random selection weight `1 + 9 * priority_score`; unseen words use neutral score `0.5`. | Gives correctness greater weight while retaining influence from difficulty and a chance to select every eligible word. |
+| D-019 | Create sessions at `POST /sessions`; reserve `/filters` for filter lookup. Keep routes resource-oriented under `/api/v1/decks`. | Aligns the OpenAPI paths with the endpoint map. |
+| D-020 | `POST /sessions/{sessionId}/next-card` returns `200` for a card and for the three normal terminal outcomes. Missing/out-of-scope resources return `404`; invalid transitions return `409`. | Terminal availability states are expected domain results, not transport errors. |
+| D-021 | Answer idempotency keys are unique per user and answer operation. The request fingerprint includes card ID and answer; exact replay returns the stored assessment, key reuse with a different request returns `IDEMPOTENCY_KEY_REUSED`, and a new key for an assessed card returns `CARD_ALREADY_ASSESSED`. Persist the key atomically with the assessment for its lifetime. | Makes retries deterministic and prevents duplicate attempts and cross-card key reuse. |
+| D-022 | Empty submitted answers are valid and assess as incorrect; accepted canonical answers must be non-empty. | Preserves whitespace significance while avoiding empty content answers. |
 
 ## Open decisions
 
-- Exact scheduling formula and the weights for correctness and difficulty.
-- Which application-level timezone defines the calendar date for a daily batch.
-- Whether an existing session may switch interface locale after a global locale change; current proposal is to keep its locale snapshot.
-- Final API routes, payload schemas, and error codes.
+None.

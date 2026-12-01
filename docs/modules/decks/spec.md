@@ -30,20 +30,22 @@ The module supports typed-recall vocabulary practice. Keep these concepts distin
 - Use Unicode case folding for case-insensitive comparison.
 - An exact match after case folding is **green**.
 - For a non-exact answer, calculate character error percentage as `100 × LevenshteinDistance / max(answerLength, expectedLength)`. Compare against the configurable administrator threshold. The proposed initial threshold is **20%**.
-- A non-exact answer at or below the threshold is **yellow**. An answer above the threshold is **red**. Empty or missing answers are red unless they exactly match an allowed empty answer (content validation should prevent empty canonical answers).
+- A non-exact answer at or below the threshold is **yellow**. An answer above the threshold is **red**. An empty submitted string is valid and assesses as red/`incorrect`; accepted canonical answers must be non-empty.
 - For multiple accepted answer strings, choose the smallest error percentage; exact match to any accepted answer is green.
 - The threshold is module configuration stored in PostgreSQL and can be changed by an administrator through database operations for the initial release. It is not user-configurable. The API owns the comparison result; the client only renders it.
 - Store accepted answers as separate strings. If the intended answer contains multiple translations, punctuation within that string is significant. For example, `держать, занимать` matches `ДЕРЖАТЬ, ЗАНИМАТЬ`, while `держать занимать` does not.
 
 ## Daily batch and sessions
 
-- Daily allowance is scoped to `(user, learning language, application-local calendar date)`; CEFR level and interface locale do not create a second allowance.
+- Daily allowance is scoped to `(user, learning language, device-local calendar date)`; CEFR level and interface locale do not create a second allowance.
+- The client reads the device's regional timezone setting and determines the current local calendar date/day boundary from it. It sends the IANA timezone ID and local date with daily-batch operations; the backend stores both on the batch for consistent enforcement and audit. The timezone is not an application-wide setting.
 - Batch size is an administrator-controlled module setting stored in PostgreSQL. It caps the number of **unique words first presented** to that user for that learning language on that date.
 - A daily batch is persistent. The learner can resume it after leaving the app. Multiple sessions and different filters may be used within the remaining allowance.
 - A word already presented in a user's daily batch is not presented again in another session on that date.
 - Filters are optional, chosen per session, and default to none. A session's filters constrain its selection from the words still available in the daily allowance.
 - Capture the CEFR level when the daily batch is created and use that level for the remainder of the batch, even if the global level changes.
-- Interface locale may change globally. Store the locale used for a session/answer so the displayed prompt and assessed answer can be understood in history; it does not change the daily allowance or progress identity.
+- Store the interface locale used for a session so the displayed prompt and assessed answer can be understood in history; it does not change the daily allowance or progress identity.
+- An open session keeps the interface locale with which it was created, even if the global interface locale changes. New sessions use the current global interface locale.
 - If filters leave no eligible words, report that no matching words are available; do not silently broaden the filters.
 
 ## Progress and prioritization
@@ -53,7 +55,7 @@ The module supports typed-recall vocabulary practice. Keep these concepts distin
 - Word selection prioritizes weaker progress and includes a mixed/random component among eligible words. Correctness and difficulty rating both influence future priority.
 - Do not present the same word twice within one user's daily batch.
 - Provide history summaries over the last day, week, and month, derived from attempt records.
-- The precise scheduling/weighting formula is not yet selected and remains an open design decision before implementation.
+- Review priority uses the latest assessment for the same user, learning language, and CEFR level, regardless of interface locale. Map outcomes to error scores (`exact=0`, `near=0.5`, `incorrect=1`) and ratings to `(rating-1)/4`, using `0.5` when unrated. Words with no assessment have neutral priority `0.5`. Calculate `priority_score = 0.7 * error_score + 0.3 * difficulty_score`; select by weighted random draw using `selection_weight = 1 + 9 * priority_score`.
 
 ## Vocabulary content
 
@@ -66,9 +68,9 @@ Each eligible vocabulary item needs a learning-language word, one or more accept
 - The web client and future clients use the same versioned backend API. Clients do not connect to PostgreSQL directly or implement answer comparison/scheduling rules.
 - The module emits structured logs through the application's shared logging abstraction. Destinations (for example stdout, disk, or Elasticsearch) belong to shared application configuration.
 
-## Proposed API surface
+## API contract
 
-Exact paths and wire schemas are implementation details to settle during backend design. The versioned API should provide operations equivalent to:
+The normative versioned paths, request/response schemas, and error codes are defined in [`openapi.yaml`](./openapi.yaml). The client supplies `X-Device-Timezone` and `X-Local-Date` from the device regional settings. Breaking wire changes require a new major API version. The API provides operations for:
 
 - Get daily batch status and remaining unique-word allowance.
 - Create/list/resume a session with optional tag and part-of-speech filters.
@@ -82,7 +84,7 @@ Define request/response schemas in OpenAPI so other clients can use the same con
 ## Failure and edge behavior
 
 - Missing global context, invalid CEFR value, malformed filters, invalid rating, or invalid session/card state return a clear API validation/conflict error without advancing practice state.
-- A repeated answer submission must not create duplicate attempts; use an idempotency key or enforce a single submission per card presentation.
+- Persist at most one assessment per card. Exact retries use the same user-scoped `Idempotency-Key` and return the stored result; reusing a key with a different card or answer conflicts, as does a new key for an already assessed card.
 - Rating is accepted only for a card whose answer was assessed. Repeating the same rating request must not create duplicate progress events.
 - If the daily allowance is exhausted, report it explicitly. If no eligible vocabulary exists, report that separately from an exhausted allowance.
 - If database or service errors prevent saving an answer/rating, do not report the action as saved; the client should retain the pending input and allow retry.
@@ -101,8 +103,9 @@ Define request/response schemas in OpenAPI so other clients can use the same con
 - [ ] Vocabulary supports learning language, interface-locale translations, CEFR level, parts of speech, and tags.
 - [ ] The web frontend uses the backend API; it does not own persisted learning rules.
 
-## Open decisions
+## Decisions resolved for implementation
 
-- Select the exact scheduling/weighting formula for combining answer correctness and difficulty rating.
-- Confirm application-local timezone/date-boundary source for the daily allowance.
-- Finalize API paths, schemas, and error codes during implementation planning.
+- Device regional settings determine the local date and IANA timezone sent as `X-Local-Date` and `X-Device-Timezone`.
+- Empty submissions are allowed and assess as incorrect; canonical answers must be non-empty.
+- The review-priority formula is defined above.
+- API routes, schemas, status codes, and idempotency rules are in `openapi.yaml` and `api.md`.
