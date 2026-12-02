@@ -31,7 +31,7 @@ Domain, HTTP behavior, and PostgreSQL acceptance scenarios are recorded in [`api
 
 ## HTTP test readiness
 
-**Status:** `READY TO BEGIN HTTP TESTS` — prerequisites through step 4 are complete. The first HTTP behavior test (step 5) was intentionally not started, per the user's instruction.
+**Status:** `HTTP TESTS WRITTEN` — prerequisites through step 4 are complete, and step 5 (HTTP acceptance tests) is done. The tests fail until the endpoints are implemented, as D-023 requires.
 
 HTTP API acceptance tests run in-process through Starlette `TestClient` against the FastAPI app ([D-024](./decisions.md)); no live server is started. Development stays test-first ([D-023](./decisions.md)). The prerequisites below must be completed in order before the first HTTP behavior test from [`api-test-plan.md`](./api-test-plan.md) is written. They provide test infrastructure only: none of them implements endpoint behavior, and none may add test-only stubs that make planned scenarios pass.
 
@@ -56,7 +56,14 @@ HTTP API acceptance tests run in-process through Starlette `TestClient` against 
 
 See [D-024 through D-026](./decisions.md): use in-process `TestClient`, package path `modules/decks/backend/decks_api`, synchronous endpoints with psycopg 3/plain SQL, and a dedicated Compose-provisioned PostgreSQL test database migrated with the existing Liquibase files. Use one transaction per test and roll it back after the client closes. The test connection and app connection dependency must share that transaction so requests see fixtures and rollback remains effective. Keep runtime/API test dependencies separate from contract-only dependencies.
 
-The next action is to write the first HTTP behavior test from `api-test-plan.md`; under D-023 it must fail until the corresponding behavior is implemented. That action remains pending by user instruction.
+5. **HTTP acceptance tests — complete.** `tests/api/test_*.py` cover the HTTP layer of API-01 to API-12 and CT-02 to CT-13 and CT-15 to CT-28. Responses are validated against `openapi.yaml`, and persistence effects are checked through the shared test transaction. CT-14 (concurrency) and the API-13 weighted-selection rules stay in the PostgreSQL and unit layers. The tests rely on these user-confirmed conventions ([D-027 to D-031](./decisions.md)):
+   - Tag filter values and `AvailableFilters.tags` are `vocabulary_tag.tag_key` values.
+   - The CT-13 test completes a session by writing `status = 'complete'` in the database, because no API operation completes a session.
+   - Answer and rating timestamps come from the injected clock (`get_clock`), not from the database `now()`.
+   - A failed connection (`psycopg.OperationalError`) maps to `503 DEPENDENCY_UNAVAILABLE`.
+   - Unspecified behaviors that are deliberately not asserted: the `rating` field in an idempotent answer replay, and the `409` code for `next-card` while a card awaits an answer.
+
+The next action is to implement the endpoints test-first until `python -m pytest -m api` passes against the test database.
 
 ## Acceptance checks (contract test handoff)
 

@@ -36,8 +36,14 @@ python -m pytest -m contract
 
 The pytest configuration reserves `unit`, `api`, and `postgres` markers for the
 domain, HTTP, and database tests described in the [test plan](docs/modules/decks/api-test-plan.md).
-The API client and PostgreSQL fixtures are ready; the first HTTP behavior test
-has not been written yet.
+HTTP acceptance tests for the scenarios in the test plan are written test-first
+(D-023): until the Decks endpoints are implemented they fail, by design, with
+`404 Not Found` from the empty router. Every response they receive is checked
+against the OpenAPI contract (declared status, media type, body schema). The
+`decks` fixture drives the API over `postgres_client` with the controlled seed
+loaded; the app clock is replaced by a controllable `test_clock` (default
+2026-12-01T09:00Z), and `unreachable_database` simulates a persistence outage
+for the `503` scenarios.
 
 HTTP API tests live in `tests/api` and are marked `api` automatically. They
 call the FastAPI app from `modules/decks/backend/decks_api` in-process through
