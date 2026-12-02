@@ -1,0 +1,12 @@
+# Master changelog for the Decks schema.
+# Runs as decks_migrator (see ../bootstrap/bootstrap.sql), default schema "decks",
+# tracking tables in schema "liquibase".
+#
+# Rules:
+#   - Include files explicitly and in order; never use includeAll.
+#   - Never edit an applied changeset; add a new one instead.
+#   - Schema only. Settings values and test vocabularies are loaded separately.
+databaseChangeLog:
+  - include:
+      file: decks/0001-initial-schema.sql
+      relativeToChangelogFile: true

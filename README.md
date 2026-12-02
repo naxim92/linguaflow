@@ -8,6 +8,7 @@ Decks API design artifacts:
 - [OpenAPI 3.1 contract](docs/modules/decks/openapi.yaml)
 - [API test plan](docs/modules/decks/api-test-plan.md)
 - [Proposed database schema](docs/modules/decks/database-schema.md)
+- [Liquibase migrations](modules/decks/db/liquibase/README.md)
 
 ## Running tests
 
