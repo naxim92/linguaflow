@@ -1,7 +1,7 @@
 [tool.pytest.ini_options]
 minversion = "8.3"
-testpaths = ["tests"]
-# Makes the Decks backend package (decks_api) importable from tests.
+testpaths = ["modules/decks/tests"]
+# Makes the Decks backend package (decks_api) importable from module tests.
 pythonpath = ["modules/decks/backend"]
 addopts = ["--strict-markers", "-ra"]
 markers = [

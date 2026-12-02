@@ -8,7 +8,7 @@ This plan defines observable acceptance criteria and contract scenarios for the 
 
 ## Running the current checks
 
-The current executable tests validate the OpenAPI contract. From the repository root, create and activate a virtual environment, install `requirements-test.txt`, then run `python -m pytest` or `python -m pytest -m contract`. See the repository [README](../../../README.md) for the full commands. HTTP, domain, and PostgreSQL scenarios below are planned checks. The test database (`compose.test.yaml`), per-test rollback fixtures, and the controlled seed in `tests/fixtures/postgres/decks_test_seed.sql` are in place; see the README for setup and suite selection.
+The current executable tests validate the OpenAPI contract. From the repository root, create and activate a virtual environment, install `requirements-test.txt`, then run `python -m pytest` or `python -m pytest -m contract`. See the repository [README](../../../README.md) for the full commands. HTTP, domain, and PostgreSQL scenarios below are planned checks. The test database (`compose.test.yaml`), per-test rollback fixtures, and the controlled seed in `modules/decks/tests/fixtures/postgres/decks_test_seed.sql` are in place; see the README for setup and suite selection.
 
 ## Test layers
 
@@ -26,7 +26,7 @@ X-User-Id: test-user-1
 X-Learning-Language: ru
 X-Interface-Locale: en-US
 X-CEFR-Level: B1
-X-Device-Timezone: Europe/Belgrade
+X-Device-Timezone: Europe/Moscow
 X-Local-Date: 2026-12-01
 ```
 

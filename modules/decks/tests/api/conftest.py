@@ -1,6 +1,6 @@
 """Fixtures for in-process HTTP API tests of the Decks backend (D-024, D-025).
 
-Every test collected under ``tests/api`` is marked ``api``. Tests call the
+Every test collected under ``modules/decks/tests/api`` is marked ``api``. Tests call the
 FastAPI app built by ``decks_api.create_app`` through a Starlette
 ``TestClient``; no live server is started.
 
@@ -20,7 +20,7 @@ the client starts and cleared after it closes, so a fixture providing them is
 torn down only after the client has shut down.
 
 ``postgres_client`` is the PostgreSQL-backed variant of ``client``: its app's
-``get_db_connection`` yields the test's ``db_connection`` (root conftest), so
+``get_db_connection`` yields the test's ``db_connection`` (module conftest), so
 requests run inside the same per-test transaction as fixtures and the seed
 data, and that transaction is rolled back after the client closes. Tests using
 it are marked ``postgres`` automatically.
@@ -53,13 +53,13 @@ DEFAULT_HEADERS: dict[str, str] = {
     "X-Learning-Language": "ru",
     "X-Interface-Locale": "en-US",
     "X-CEFR-Level": "B1",
-    "X-Device-Timezone": "Europe/Belgrade",
+    "X-Device-Timezone": "Europe/Moscow",
     "X-Local-Date": "2026-12-01",
 }
 """Common test context headers from docs/modules/decks/api-test-plan.md."""
 
 DEFAULT_NOW = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
-"""Default test instant: 10:00 on 2026-12-01 in Europe/Belgrade (UTC+1)."""
+"""Default test instant: 12:00 on 2026-12-01 in Europe/Moscow (UTC+3)."""
 
 DECKS_PREFIX = "/api/v1/decks"
 

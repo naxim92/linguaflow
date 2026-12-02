@@ -31,7 +31,7 @@ Domain, HTTP behavior, and PostgreSQL acceptance scenarios are recorded in [`api
 
 ## HTTP test readiness
 
-**Status:** `HTTP TESTS WRITTEN` — prerequisites through step 4 are complete, and step 5 (HTTP acceptance tests) is done. The tests fail until the endpoints are implemented, as D-023 requires.
+**Status:** `HTTP TESTS WRITTEN` — prerequisites through step 4 are complete, and step 5 (HTTP acceptance tests) is done. The tests were written before the endpoint behavior; the API is now implemented and the suite passes.
 
 HTTP API acceptance tests run in-process through Starlette `TestClient` against the FastAPI app ([D-024](./decisions.md)); no live server is started. Development stays test-first ([D-023](./decisions.md)). The prerequisites below must be completed in order before the first HTTP behavior test from [`api-test-plan.md`](./api-test-plan.md) is written. They provide test infrastructure only: none of them implements endpoint behavior, and none may add test-only stubs that make planned scenarios pass.
 
@@ -56,22 +56,22 @@ HTTP API acceptance tests run in-process through Starlette `TestClient` against 
 
 See [D-024 through D-026](./decisions.md): use in-process `TestClient`, package path `modules/decks/backend/decks_api`, synchronous endpoints with psycopg 3/plain SQL, and a dedicated Compose-provisioned PostgreSQL test database migrated with the existing Liquibase files. Use one transaction per test and roll it back after the client closes. The test connection and app connection dependency must share that transaction so requests see fixtures and rollback remains effective. Keep runtime/API test dependencies separate from contract-only dependencies.
 
-5. **HTTP acceptance tests — complete.** `tests/api/test_*.py` cover the HTTP layer of API-01 to API-12 and CT-02 to CT-13 and CT-15 to CT-28. Responses are validated against `openapi.yaml`, and persistence effects are checked through the shared test transaction. CT-14 (concurrency) and the API-13 weighted-selection rules stay in the PostgreSQL and unit layers. The tests rely on these user-confirmed conventions ([D-027 to D-031](./decisions.md)):
+5. **HTTP acceptance tests — complete.** `modules/decks/tests/api/test_*.py` cover the HTTP layer of API-01 to API-12 and CT-02 to CT-13 and CT-15 to CT-28. Responses are validated against `openapi.yaml`, and persistence effects are checked through the shared test transaction. CT-14 (concurrency) and the API-13 weighted-selection rules stay in the PostgreSQL and unit layers. The tests rely on these user-confirmed conventions ([D-027 to D-031](./decisions.md)):
    - Tag filter values and `AvailableFilters.tags` are `vocabulary_tag.tag_key` values.
    - The CT-13 test completes a session by writing `status = 'complete'` in the database, because no API operation completes a session.
    - Answer and rating timestamps come from the injected clock (`get_clock`), not from the database `now()`.
    - A failed connection (`psycopg.OperationalError`) maps to `503 DEPENDENCY_UNAVAILABLE`.
    - Unspecified behaviors that are deliberately not asserted: the `rating` field in an idempotent answer replay, and the `409` code for `next-card` while a card awaits an answer.
 
-The next action is to implement the endpoints test-first until `python -m pytest -m api` passes against the test database.
+The endpoint implementation is complete. The remaining planned backend check is CT-14, the concurrent reservation test; local backend launch infrastructure is tracked separately in [backend-launch-handoff.md](./backend-launch-handoff.md).
 
 ## Backend implementation
 
-**Status:** `IN REVIEW` — all operations of `openapi.yaml` are implemented in `modules/decks/backend/decks_api`; `python -m pytest` passes against the test database (HTTP tests unchanged).
+**Status:** `IN REVIEW` — all operations of `openapi.yaml` and backend local launch infrastructure are implemented; the full test suite passes. CT-14, the concurrency acceptance test, remains open.
 
 - `context.py` — validates the context headers (`400 INVALID_CONTEXT`); `problems.py` — Problem Details for every error, `psycopg.OperationalError` → `503` (D-030).
 - `schemas.py` — strict request bodies (unknown properties, type coercion, duplicate filter values → `422`).
-- `domain/` — answer evaluation (case folding + Levenshtein), review priority and weighted draw (D-018), calendar period boundaries. Covered by `tests/unit/test_domain_policies.py`.
+- `domain/` — answer evaluation (case folding + Levenshtein), review priority and weighted draw (D-018), calendar period boundaries. Covered by `modules/decks/tests/unit/test_domain_policies.py`.
 - `service.py` — plain-SQL operations; each runs in `connection.transaction()` and raises domain errors inside it, so rejected requests persist nothing. Card reservation locks the batch row (`SELECT … FOR UPDATE`) to serialize quota use.
 
 Behaviors the packet leaves open, implemented as follows (please confirm or adjust):
@@ -85,17 +85,17 @@ Behaviors the packet leaves open, implemented as follows (please confirm or adju
 7. `GET /progress` filters attempts by the current `X-CEFR-Level` against each batch's CEFR snapshot (progress is separated by CEFR level); interface locale does not partition it.
 8. A malformed `sessionId`/`cardId` (not a UUID) is treated as not found (`404`).
 
-9. Health probes are mounted at the application root, not under `/api/v1/decks` and not in `openapi.yaml` (they are operational, not part of the client contract): `GET /health/live` → `200 {"status":"ok"}` without touching the database; `GET /health/ready` → `200` when the database is reachable and `decks_settings` is loaded, else `503` Problem Details with `DEPENDENCY_UNAVAILABLE` (unreachable/unconfigured database) or `NOT_READY` (schema missing, missing grants, or no settings row). Covered by `tests/api/test_health.py`.
+9. Health probes are mounted at the application root, not under `/api/v1/decks` and not in `openapi.yaml` (they are operational, not part of the client contract): `GET /health/live` → `200 {"status":"ok"}` without touching the database; `GET /health/ready` → `200` when the database is reachable and `decks_settings` is loaded, else `503` Problem Details with `DEPENDENCY_UNAVAILABLE` (unreachable/unconfigured database) or `NOT_READY` (schema missing, missing grants, or no settings row). Covered by `modules/decks/tests/api/test_health.py`.
 
-Not done in this step: the CT-14 concurrency test (needs committed data outside the rollback-only fixture), a Dockerfile, and shared structured-logging configuration.
+Not done in the backend test plan: the CT-14 concurrency test (it needs committed data outside the rollback-only fixture). The Dockerfile and structured logging are now implemented as part of the completed [backend launch handoff](./backend-launch-handoff.md).
 
 ## Acceptance checks (contract test handoff)
 
 - Duplicate YAML keys fail the contract suite.
 - The OpenAPI 3.1 validator accepts the complete specification.
 - Contract tests fail when a documented route, schema property, status, or selected decision changes unexpectedly.
-- The full current test command runs without FastAPI or PostgreSQL installed.
+- `python -m pytest -m contract` runs with only `requirements-test.txt`; it does not require FastAPI or PostgreSQL.
 
 ## Handoff gate
 
-**Current state:** `READY FOR CLAUDE` for test implementation only. The user approved this test task. The Decks application remains unimplemented and is outside this handoff.
+**Current state:** The initial test-harness handoff is complete. The Decks API and local backend launch are implemented; the broader backend plan remains `IN REVIEW` for CT-14. Frontend implementation is still deferred.

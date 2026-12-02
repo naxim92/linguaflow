@@ -1,7 +1,7 @@
 """Progress history over HTTP.
 
 api-test-plan.md: API-11; CT-24, CT-25.
-Europe/Belgrade is UTC+1 in winter and UTC+2 in summer (DST ends 2026-10-25).
+Europe/Moscow is UTC+3 all year (no DST), so local midnight is 21:00 UTC of the previous day.
 """
 
 from __future__ import annotations
@@ -25,13 +25,13 @@ def _instant(value: str) -> datetime:
 @pytest.mark.parametrize(
     ("period", "local_date", "starts_at", "ends_at"),
     [
-        ("day", "2026-12-01", "2026-11-30T23:00:00+00:00", "2026-12-01T23:00:00+00:00"),
-        ("week", "2026-12-01", "2026-11-29T23:00:00+00:00", "2026-12-06T23:00:00+00:00"),
-        ("month", "2026-12-01", "2026-11-30T23:00:00+00:00", "2026-12-31T23:00:00+00:00"),
-        # Calendar periods spanning the end of DST keep local-midnight boundaries.
-        ("day", "2026-10-25", "2026-10-24T22:00:00+00:00", "2026-10-25T23:00:00+00:00"),
-        ("week", "2026-10-25", "2026-10-18T22:00:00+00:00", "2026-10-25T23:00:00+00:00"),
-        ("month", "2026-10-15", "2026-09-30T22:00:00+00:00", "2026-10-31T23:00:00+00:00"),
+        ("day", "2026-12-01", "2026-11-30T21:00:00+00:00", "2026-12-01T21:00:00+00:00"),
+        ("week", "2026-12-01", "2026-11-29T21:00:00+00:00", "2026-12-06T21:00:00+00:00"),
+        ("month", "2026-12-01", "2026-11-30T21:00:00+00:00", "2026-12-31T21:00:00+00:00"),
+        # Periods around 2026-10-25 (a DST change in other zones) keep the fixed +03:00 offset.
+        ("day", "2026-10-25", "2026-10-24T21:00:00+00:00", "2026-10-25T21:00:00+00:00"),
+        ("week", "2026-10-25", "2026-10-18T21:00:00+00:00", "2026-10-25T21:00:00+00:00"),
+        ("month", "2026-10-15", "2026-09-30T21:00:00+00:00", "2026-10-31T21:00:00+00:00"),
     ],
 )
 def test_empty_period_has_explicit_utc_boundaries_and_null_rates(
@@ -41,7 +41,7 @@ def test_empty_period_has_explicit_utc_boundaries_and_null_rates(
     progress = decks.progress(period, headers={"X-Local-Date": local_date})
 
     assert progress["period"] == period
-    assert progress["timezone"] == "Europe/Belgrade"
+    assert progress["timezone"] == "Europe/Moscow"
     assert _instant(progress["starts_at"]) == _instant(starts_at)
     assert _instant(progress["ends_at"]) == _instant(ends_at)
     assert progress["attempts"] == 0
@@ -67,15 +67,15 @@ def test_assessments_without_ratings_have_null_mean_difficulty(decks):
 
 @pytest.fixture
 def attempts_around_midnight(decks, test_clock):
-    """Three attempts near the 2026-12-01 Belgrade day boundary (= 23:00 UTC on 11-30).
+    """Three attempts near the 2026-12-01 Moscow day boundary (= 21:00 UTC on 11-30).
 
     1. 2026-11-30 23:30 local: "train", exact, rated 2  (Nov 30 / this week)
     2. 2026-12-01 00:30 local: "wrong", incorrect, rated 4
-    3. 2026-12-01 10:00 local: "homee", near, unrated
+    3. 2026-12-01 12:00 local: "homee", near, unrated
     """
-    test_clock.set("2026-11-30T22:30:00+00:00")
+    test_clock.set("2026-11-30T20:30:00+00:00")
     decks.practice(decks.create_session(ONLY_POEZD, headers=PREVIOUS_DAY)["id"], "train", 2, headers=PREVIOUS_DAY)
-    test_clock.set("2026-11-30T23:30:00+00:00")
+    test_clock.set("2026-11-30T21:30:00+00:00")
     decks.practice(decks.create_session(ONLY_EHAT)["id"], "wrong", 4)
     test_clock.set("2026-12-01T09:00:00+00:00")
     decks.practice(decks.create_session(ONLY_DOM)["id"], "homee", None)

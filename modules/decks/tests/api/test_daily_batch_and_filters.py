@@ -16,7 +16,7 @@ def test_daily_batch_without_batch_reports_configured_quota_and_creates_nothing(
         assert status == {
             "batch_id": None,
             "batch_date": "2026-12-01",
-            "timezone": "Europe/Belgrade",
+            "timezone": "Europe/Moscow",
             "learning_language": "ru",
             "cefr_level": None,
             "quota_limit": 3,

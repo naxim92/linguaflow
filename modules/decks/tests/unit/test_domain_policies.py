@@ -113,17 +113,17 @@ def test_empty_accepted_answer_is_rejected():
 
 # --- API-11: period boundaries -----------------------------------------------
 
-BELGRADE = ZoneInfo("Europe/Belgrade")
+MOSCOW = ZoneInfo("Europe/Moscow")  # UTC+3 all year (no DST)
 
 
 @pytest.mark.parametrize(
     ("period", "local_date", "starts_at", "ends_at"),
     [
-        ("day", date(2026, 12, 1), datetime(2026, 11, 30, 23, tzinfo=UTC), datetime(2026, 12, 1, 23, tzinfo=UTC)),
-        ("week", date(2026, 12, 6), datetime(2026, 11, 29, 23, tzinfo=UTC), datetime(2026, 12, 6, 23, tzinfo=UTC)),
-        ("month", date(2026, 12, 31), datetime(2026, 11, 30, 23, tzinfo=UTC), datetime(2026, 12, 31, 23, tzinfo=UTC)),
-        ("day", date(2026, 10, 25), datetime(2026, 10, 24, 22, tzinfo=UTC), datetime(2026, 10, 25, 23, tzinfo=UTC)),
+        ("day", date(2026, 12, 1), datetime(2026, 11, 30, 21, tzinfo=UTC), datetime(2026, 12, 1, 21, tzinfo=UTC)),
+        ("week", date(2026, 12, 6), datetime(2026, 11, 29, 21, tzinfo=UTC), datetime(2026, 12, 6, 21, tzinfo=UTC)),
+        ("month", date(2026, 12, 31), datetime(2026, 11, 30, 21, tzinfo=UTC), datetime(2026, 12, 31, 21, tzinfo=UTC)),
+        ("day", date(2026, 10, 25), datetime(2026, 10, 24, 21, tzinfo=UTC), datetime(2026, 10, 25, 21, tzinfo=UTC)),
     ],
 )
 def test_period_bounds(period, local_date, starts_at, ends_at):
-    assert period_bounds(period, local_date, BELGRADE) == (starts_at, ends_at)
+    assert period_bounds(period, local_date, MOSCOW) == (starts_at, ends_at)

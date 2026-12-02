@@ -1,5 +1,0 @@
-"""Contract-suite fixtures.
-
-``schema_validator`` lives in ``tests/conftest.py`` because the HTTP API suite
-validates live responses against the same OpenAPI schemas.
-"""

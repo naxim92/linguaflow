@@ -1,0 +1,11 @@
+# Build context is modules/decks/backend; keep it to requirements.txt and decks_api.
+**/__pycache__
+**/*.py[cod]
+**/.pytest_cache
+.env
+.env.*
+.venv
+.git
+tests
+Dockerfile
+.dockerignore

@@ -370,7 +370,7 @@ components:
       description: IANA timezone ID read by the client from the device's regional settings.
       schema:
         type: string
-        examples: [Europe/Belgrade]
+        examples: [Europe/Moscow]
     LocalDate:
       name: X-Local-Date
       in: header
@@ -470,7 +470,7 @@ components:
           format: date
         timezone:
           type: string
-          examples: [Europe/Belgrade]
+          examples: [Europe/Moscow]
         learning_language:
           type: string
         cefr_level:

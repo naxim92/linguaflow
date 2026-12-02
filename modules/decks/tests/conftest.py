@@ -16,7 +16,7 @@ from ruamel.yaml import YAML
 if TYPE_CHECKING:
     import psycopg
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = Path(__file__).resolve().parents[3]
 OPENAPI_PATH = REPO_ROOT / "docs" / "modules" / "decks" / "openapi.yaml"
 
 
@@ -79,7 +79,7 @@ def schema_validator(openapi_document: dict) -> SchemaValidatorFactory:
 
 TEST_DATABASE_URL_ENV = "DECKS_TEST_DATABASE_URL"
 TEST_DATABASE_NAME = "decks_api_test"
-TEST_SEED_PATH = REPO_ROOT / "tests" / "fixtures" / "postgres" / "decks_test_seed.sql"
+TEST_SEED_PATH = REPO_ROOT / "modules" / "decks" / "tests" / "fixtures" / "postgres" / "decks_test_seed.sql"
 
 POSTGRES_FIXTURES = frozenset({"db_connection", "decks_test_data", "postgres_client"})
 
@@ -149,7 +149,7 @@ def db_connection(test_database_url: str) -> Iterator[psycopg.Connection]:
 
 @dataclass(frozen=True)
 class DecksTestData:
-    """Identifiers and values loaded from tests/fixtures/postgres/decks_test_seed.sql.
+    """Identifiers and values loaded from modules/decks/tests/fixtures/postgres/decks_test_seed.sql.
 
     Matches the default test context headers: learning language ``ru``,
     interface locale ``en-US``, CEFR ``B1``.

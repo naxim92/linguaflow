@@ -65,9 +65,9 @@ ASSESSMENT = {
 
 PROGRESS = {
     "period": "week",
-    "timezone": "Europe/Belgrade",
-    "starts_at": "2026-11-29T23:00:00Z",
-    "ends_at": "2026-12-06T23:00:00Z",
+    "timezone": "Europe/Moscow",
+    "starts_at": "2026-11-29T21:00:00Z",
+    "ends_at": "2026-12-06T21:00:00Z",
     "attempts": 4,
     "successful_attempts": 3,
     "success_rate": 0.75,
@@ -277,7 +277,7 @@ def test_daily_batch_status_without_batch(schema_validator) -> None:
     empty = {
         "batch_id": None,
         "batch_date": "2026-12-01",
-        "timezone": "Europe/Belgrade",
+        "timezone": "Europe/Moscow",
         "learning_language": "ru",
         "cefr_level": None,
         "quota_limit": 20,

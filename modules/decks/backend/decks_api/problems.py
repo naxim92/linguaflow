@@ -1,7 +1,8 @@
 """RFC 9457 Problem Details responses for the Decks API.
 
 Every error leaves the API as ``application/problem+json`` with the stable
-Decks ``code`` and a ``request_id`` for log correlation. Clients branch on
+Decks ``code`` and a ``request_id`` for log correlation: the same ID that
+``RequestLoggingMiddleware`` attaches to every log record of the request. Clients branch on
 HTTP status and ``code``; ``detail`` is human-readable only. Responses never
 contain SQL, stack traces or stored user data.
 """
@@ -9,7 +10,6 @@ contain SQL, stack traces or stored user data.
 from __future__ import annotations
 
 import logging
-import uuid
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -17,6 +17,8 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from decks_api.logging_config import resolve_request_id
 
 logger = logging.getLogger("decks_api")
 
@@ -80,10 +82,13 @@ def conflict(code: str, detail: str) -> DecksError:
 
 
 def _request_id(request: Request) -> str:
-    supplied = request.headers.get("X-Request-Id", "")
-    if 0 < len(supplied) <= 200:
-        return supplied
-    return str(uuid.uuid4())
+    """The request ID assigned by ``RequestLoggingMiddleware`` (shared with logs)."""
+    assigned = getattr(request.state, "request_id", None)
+    if assigned:
+        return assigned
+    request_id = resolve_request_id(request.headers.get("X-Request-Id"))
+    request.state.request_id = request_id
+    return request_id
 
 
 def problem_response(
@@ -103,6 +108,8 @@ def problem_response(
         "request_id": request_id or _request_id(request),
         "instance": request.url.path,
     }
+    # Read by RequestLoggingMiddleware for the access record.
+    request.state.problem_code = code
     if errors:
         body["errors"] = [{"field": e.field, "code": e.code, "message": e.message} for e in errors]
     return JSONResponse(body, status_code=status, media_type=PROBLEM_MEDIA_TYPE)

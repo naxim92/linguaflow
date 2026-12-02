@@ -1,0 +1,134 @@
+# Decks local development environment: backend only (no frontend exists yet).
+#
+#   cp .env.example .env        # development-only example values
+#   docker compose up --build   # db -> bootstrap -> migrate -> seed -> api
+#   docker compose down         # stop, keep the database volume
+#   docker compose down -v      # stop and delete the local database volume
+#
+# API: http://localhost:${DECKS_API_PORT:-8000} (loopback only). PostgreSQL is
+# not published on the host. Any failure of bootstrap, migrate or seed stops
+# the chain and the api service does not start. Separate from
+# compose.test.yaml (disposable pytest database with test-only credentials).
+name: decks-dev
+
+x-liquibase: &liquibase
+  image: liquibase/liquibase:4.31.1
+  restart: "no"
+  volumes:
+    - ./modules/decks/db/liquibase:/liquibase/changelog:ro
+  networks:
+    - decks-dev
+
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DECKS_DB_NAME:-decks_api_dev}
+      POSTGRES_USER: ${DECKS_DB_ADMIN_USER:?set DECKS_DB_ADMIN_USER in .env (see .env.example)}
+      POSTGRES_PASSWORD: ${DECKS_DB_ADMIN_PASSWORD:?set DECKS_DB_ADMIN_PASSWORD in .env (see .env.example)}
+    volumes:
+      - decks-dev-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    networks:
+      - decks-dev
+
+  # Roles, schemas and grants (bootstrap/bootstrap.sql) as the local admin.
+  # Safe to re-run; role passwords are re-applied each run.
+  bootstrap:
+    <<: *liquibase
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      LIQUIBASE_COMMAND_URL: jdbc:postgresql://db:5432/${DECKS_DB_NAME:-decks_api_dev}
+      LIQUIBASE_COMMAND_USERNAME: ${DECKS_DB_ADMIN_USER:?set DECKS_DB_ADMIN_USER in .env}
+      LIQUIBASE_COMMAND_PASSWORD: ${DECKS_DB_ADMIN_PASSWORD:?set DECKS_DB_ADMIN_PASSWORD in .env}
+      decks_migrator_password: ${DECKS_MIGRATOR_DB_PASSWORD:?set DECKS_MIGRATOR_DB_PASSWORD in .env}
+      decks_app_password: ${DECKS_APP_DB_PASSWORD:?set DECKS_APP_DB_PASSWORD in .env}
+    command: ["--defaults-file=/liquibase/changelog/bootstrap.properties", "update"]
+
+  # Schema changelog as decks_migrator; applied changesets are skipped.
+  migrate:
+    <<: *liquibase
+    depends_on:
+      bootstrap:
+        condition: service_completed_successfully
+    environment:
+      LIQUIBASE_COMMAND_URL: jdbc:postgresql://db:5432/${DECKS_DB_NAME:-decks_api_dev}
+      LIQUIBASE_COMMAND_USERNAME: decks_migrator
+      LIQUIBASE_COMMAND_PASSWORD: ${DECKS_MIGRATOR_DB_PASSWORD:?set DECKS_MIGRATOR_DB_PASSWORD in .env}
+    command: ["--defaults-file=/liquibase/changelog/liquibase.properties", "update"]
+
+  # Local development seed (settings + A1 en/tr dictionaries), idempotent.
+  # Runs the existing loader from a read-only bind mount with the api image's
+  # Python and psycopg; the seed is not baked into the image.
+  seed:
+    build:
+      context: ./modules/decks/backend
+    restart: "no"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      DECKS_LOAD_DEV_SEED: ${DECKS_LOAD_DEV_SEED:-true}
+      DECKS_DEV_DATABASE_URL: postgresql://decks_app:${DECKS_APP_DB_PASSWORD:?set DECKS_APP_DB_PASSWORD in .env}@db:5432/${DECKS_DB_NAME:-decks_api_dev}
+    volumes:
+      - ./modules/decks/db/local-seed:/seed:ro
+    command:
+      - sh
+      - -c
+      - |
+        if [ "$$DECKS_LOAD_DEV_SEED" = "true" ]; then
+          exec python /seed/load_local_seed.py
+        fi
+        echo "DECKS_LOAD_DEV_SEED=$$DECKS_LOAD_DEV_SEED: local seed skipped"
+    networks:
+      - decks-dev
+
+  api:
+    build:
+      context: ./modules/decks/backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+      seed:
+        condition: service_completed_successfully
+    environment:
+      DECKS_DATABASE_URL: postgresql://decks_app:${DECKS_APP_DB_PASSWORD:?set DECKS_APP_DB_PASSWORD in .env}@db:5432/${DECKS_DB_NAME:-decks_api_dev}
+      DECKS_LOG_LEVEL: ${DECKS_LOG_LEVEL:-INFO}
+      # Dev-only fixed learner context; never enable outside local runs.
+      DECKS_DEV_CONTEXT: ${DECKS_DEV_CONTEXT:-true}
+      DECKS_DEV_USER_ID: ${DECKS_DEV_USER_ID:-local-dev-user}
+      DECKS_DEV_LEARNING_LANGUAGE: ${DECKS_DEV_LEARNING_LANGUAGE:-en}
+      DECKS_DEV_INTERFACE_LOCALE: ${DECKS_DEV_INTERFACE_LOCALE:-ru-RU}
+      DECKS_DEV_CEFR_LEVEL: ${DECKS_DEV_CEFR_LEVEL:-A1}
+      DECKS_DEV_TIMEZONE: ${DECKS_DEV_TIMEZONE:-Europe/Moscow}
+    ports:
+      - "127.0.0.1:${DECKS_API_PORT:-8000}:8000"
+    healthcheck:
+      # Ready only when the database is reachable and decks_settings is loaded.
+      test:
+        - CMD
+        - python
+        - -c
+        - "import sys, urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=3).status == 200 else 1)"
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    networks:
+      - decks-dev
+
+volumes:
+  decks-dev-pgdata:
+
+networks:
+  decks-dev:

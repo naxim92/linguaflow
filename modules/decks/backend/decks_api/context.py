@@ -3,6 +3,9 @@
 Missing or malformed values are rejected with ``400 INVALID_CONTEXT`` before
 any persistence is touched. ``X-User-Id`` is trusted as injected by the
 hosting application's gateway; Decks does not authenticate it.
+
+An explicitly enabled dev-only adapter (``Settings.dev_context``, local
+standalone runs only) supplies a fixed identity and default context instead.
 """
 
 from __future__ import annotations
@@ -10,11 +13,16 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from datetime import date
+from typing import TYPE_CHECKING, Annotated
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from fastapi import Request
+from fastapi import Depends, Request
 
+from decks_api.dependencies import Clock, get_clock
 from decks_api.problems import FieldError, invalid_context
+
+if TYPE_CHECKING:
+    from decks_api.settings import DevContext
 
 CEFR_LEVELS = ("A1", "A2", "B1", "B2", "C1", "C2")
 
@@ -71,8 +79,50 @@ def _local_date(value: str | None, errors: list[FieldError]) -> date | None:
     return None
 
 
-def get_request_context(request: Request) -> RequestContext:
-    """Parse and validate the common context headers of every Decks operation."""
+def validate_context_values(
+    *,
+    user_id: str | None,
+    learning_language: str | None,
+    interface_locale: str | None,
+    cefr_level: str | None,
+    timezone: str | None,
+) -> list[FieldError]:
+    """Validate present context values with the header rules; ``None`` is skipped."""
+    errors: list[FieldError] = []
+    _check_values(user_id, learning_language, interface_locale, cefr_level, errors)
+    _zone(timezone, errors)
+    return errors
+
+
+def _check_values(
+    user_id: str | None,
+    learning_language: str | None,
+    interface_locale: str | None,
+    cefr_level: str | None,
+    errors: list[FieldError],
+) -> None:
+    if user_id is not None and not 1 <= len(user_id) <= 200:
+        errors.append(FieldError("X-User-Id", "invalid", "X-User-Id must be 1 to 200 characters."))
+    _language_tag("X-Learning-Language", learning_language, errors)
+    _language_tag("X-Interface-Locale", interface_locale, errors)
+    if cefr_level is not None and cefr_level not in CEFR_LEVELS:
+        errors.append(FieldError("X-CEFR-Level", "invalid", "X-CEFR-Level must be one of A1, A2, B1, B2, C1, C2."))
+
+
+def get_request_context(request: Request, clock: Annotated[Clock, Depends(get_clock)]) -> RequestContext:
+    """Parse and validate the common context headers of every Decks operation.
+
+    When the app was built with ``Settings.dev_context`` (explicitly enabled
+    dev-only mode), missing headers fall back to the configured dev context
+    and a missing ``X-Local-Date`` is derived from the effective timezone and
+    the app clock. ``X-User-Id`` is never taken from the request in dev mode:
+    the fixed dev identity always applies. Explicit values of the other
+    headers override the dev defaults and are validated as usual.
+    """
+    dev = getattr(request.app.state.settings, "dev_context", None)
+    if dev is not None:
+        return _dev_request_context(request, dev, clock)
+
     errors: list[FieldError] = []
     user_id = _required(request, "X-User-Id", errors)
     learning_language = _required(request, "X-Learning-Language", errors)
@@ -81,12 +131,7 @@ def get_request_context(request: Request) -> RequestContext:
     timezone = _required(request, "X-Device-Timezone", errors)
     local_date_value = _required(request, "X-Local-Date", errors)
 
-    if user_id is not None and not 1 <= len(user_id) <= 200:
-        errors.append(FieldError("X-User-Id", "invalid", "X-User-Id must be 1 to 200 characters."))
-    _language_tag("X-Learning-Language", learning_language, errors)
-    _language_tag("X-Interface-Locale", interface_locale, errors)
-    if cefr_level is not None and cefr_level not in CEFR_LEVELS:
-        errors.append(FieldError("X-CEFR-Level", "invalid", "X-CEFR-Level must be one of A1, A2, B1, B2, C1, C2."))
+    _check_values(user_id, learning_language, interface_locale, cefr_level, errors)
     zone = _zone(timezone, errors)
     local_date = _local_date(local_date_value, errors)
 
@@ -96,6 +141,34 @@ def get_request_context(request: Request) -> RequestContext:
     assert zone is not None and local_date is not None
     return RequestContext(
         user_id=user_id,
+        learning_language=learning_language,
+        interface_locale=interface_locale,
+        cefr_level=cefr_level,
+        timezone=timezone,
+        zone=zone,
+        local_date=local_date,
+    )
+
+
+def _dev_request_context(request: Request, dev: DevContext, clock: Clock) -> RequestContext:
+    headers = request.headers
+    learning_language = headers.get("X-Learning-Language", dev.learning_language)
+    interface_locale = headers.get("X-Interface-Locale", dev.interface_locale)
+    cefr_level = headers.get("X-CEFR-Level", dev.cefr_level)
+    timezone = headers.get("X-Device-Timezone", dev.timezone)
+    local_date_value = headers.get("X-Local-Date")
+
+    errors: list[FieldError] = []
+    _check_values(None, learning_language, interface_locale, cefr_level, errors)
+    zone = _zone(timezone, errors)
+    local_date = _local_date(local_date_value, errors)
+    if errors:
+        raise invalid_context(errors)
+    assert zone is not None
+    if local_date is None:
+        local_date = clock().astimezone(zone).date()
+    return RequestContext(
+        user_id=dev.user_id,
         learning_language=learning_language,
         interface_locale=interface_locale,
         cefr_level=cefr_level,

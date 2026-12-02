@@ -10,3 +10,6 @@ httpx2>=2,<3
 # Synchronous PostgreSQL driver for the database connection provider (D-025).
 # The binary extra bundles libpq, so no system PostgreSQL client library is needed.
 psycopg[binary]>=3.2,<4
+# ASGI server for the decks_api.main:app entry point (local runs and the
+# Compose api service).
+uvicorn>=0.34,<1

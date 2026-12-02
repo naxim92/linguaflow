@@ -9,28 +9,18 @@ per-test transaction); they never supply fake domain results.
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 from fastapi import Request
+
+from decks_api.settings import Settings
 
 if TYPE_CHECKING:
     import psycopg
 
 Clock = Callable[[], datetime]
 """Returns the current instant as a timezone-aware ``datetime``."""
-
-
-@dataclass(frozen=True)
-class Settings:
-    """Application settings passed to ``create_app``.
-
-    ``database_url`` is a libpq connection string used by the default
-    connection provider; ``None`` means no database is configured.
-    """
-
-    database_url: str | None = None
 
 
 class DatabaseNotConfiguredError(RuntimeError):

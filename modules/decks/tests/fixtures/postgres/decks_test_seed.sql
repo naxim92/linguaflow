@@ -8,7 +8,7 @@
 -- recreated. Runs as decks_app (INSERT privilege only).
 --
 -- Keep the identifiers and values in sync with DecksTestData in
--- tests/conftest.py.
+-- modules/decks/tests/conftest.py.
 --
 -- Context of the default test headers: learning language "ru", interface
 -- locale "en-US", CEFR "B1".

@@ -4,3 +4,5 @@ __pycache__/
 .pytest_cache/
 .coverage
 htmlcov/
+# Local Compose/runtime settings with development secrets; see .env.example.
+.env
