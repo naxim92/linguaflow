@@ -10,7 +10,7 @@ Domain, HTTP behavior, and PostgreSQL acceptance scenarios are recorded in [`api
 
 ## Repository findings
 
-- There is no application source tree, backend package, established runtime command, or test database setup.
+- Initially there was no application source tree, backend package, established runtime command, or test database setup; the HTTP test readiness work below adds the app/test skeleton and a disposable PostgreSQL test database without implementing endpoint behavior.
 - The backend stack in the design is Python/FastAPI with PostgreSQL and Liquibase; frontend is React/TypeScript/Vite.
 - Pytest and the OpenAPI contract validator are configured in the repository root. The current suite can run without application code or Docker.
 
@@ -29,7 +29,36 @@ Domain, HTTP behavior, and PostgreSQL acceptance scenarios are recorded in [`api
 3. Keep the suite runnable with `python -m pytest` and `python -m pytest -m contract`; do not introduce application or database dependencies into the contract-only suite.
 4. Report the exact commands run and results. Leave HTTP, domain, and PostgreSQL tests as planned scenarios until their application interfaces and database fixture exist.
 
-## Acceptance checks
+## HTTP test readiness
+
+**Status:** `READY TO BEGIN HTTP TESTS` — prerequisites through step 4 are complete. The first HTTP behavior test (step 5) was intentionally not started, per the user's instruction.
+
+HTTP API acceptance tests run in-process through Starlette `TestClient` against the FastAPI app ([D-024](./decisions.md)); no live server is started. Development stays test-first ([D-023](./decisions.md)). The prerequisites below must be completed in order before the first HTTP behavior test from [`api-test-plan.md`](./api-test-plan.md) is written. They provide test infrastructure only: none of them implements endpoint behavior, and none may add test-only stubs that make planned scenarios pass.
+
+1. **Select the HTTP test approach — complete (D-024).** Use in-process Starlette `TestClient`; do not launch a server.
+2. **Application factory and router skeleton — complete.**
+   - Add a backend package and a factory (for example `create_app(settings)`) that builds the FastAPI app and mounts the Decks router under `/api/v1/decks`.
+   - The router declares no Decks endpoint behavior yet; operations are added only test-first, one behavior at a time.
+   - Add FastAPI and its `TestClient` dependency (`httpx2>=2,<3`, with `starlette>=1.2` so `TestClient` uses `httpx2` rather than the deprecated legacy `httpx` fallback) to the backend/API dependency set, not to the contract-only `requirements-test.txt`.
+   - Check: the factory builds an app in a test without network or database access; `python -m pytest -m contract` still runs without FastAPI or PostgreSQL installed.
+3. **Client fixture and dependency wiring — complete.**
+   - Add an `api` test fixture that creates the app through the factory and yields a `TestClient` used as a context manager, so startup/shutdown run per test scope.
+   - Provide the common test context headers from `api-test-plan.md` (`X-User-Id`, `X-Learning-Language`, `X-Interface-Locale`, `X-CEFR-Level`, `X-Device-Timezone`, `X-Local-Date`) as defaults that a scenario can override.
+   - Define the injection points tests may control through settings or FastAPI dependency overrides: the clock and the database connection/session provider. Overrides supply real infrastructure under test control, not fake domain results.
+   - Check: a test using the fixture can issue a request to the app and receive a response from the framework (for example a `404` for an undeclared route), without implementing any Decks operation.
+4. **PostgreSQL test database and test-state isolation — complete.**
+   - Provide a PostgreSQL test database with the schema applied by the existing Liquibase changelogs (bootstrap, then migrations), not by an alternative schema definition.
+   - Add a database fixture that gives each test isolated, reproducible state and loads controlled test data (quota, vocabulary, accepted answers, near-answer threshold) separately from production content (D-013).
+   - Wire the database fixture into the app through the injection point from step 2. Tests needing it are marked `postgres` (and `api` when they go through HTTP).
+   - Check: two tests that write data do not observe each other's state, and the contract suite still runs without PostgreSQL.
+
+### Approved implementation decisions
+
+See [D-024 through D-026](./decisions.md): use in-process `TestClient`, package path `modules/decks/backend/decks_api`, synchronous endpoints with psycopg 3/plain SQL, and a dedicated Compose-provisioned PostgreSQL test database migrated with the existing Liquibase files. Use one transaction per test and roll it back after the client closes. The test connection and app connection dependency must share that transaction so requests see fixtures and rollback remains effective. Keep runtime/API test dependencies separate from contract-only dependencies.
+
+The next action is to write the first HTTP behavior test from `api-test-plan.md`; under D-023 it must fail until the corresponding behavior is implemented. That action remains pending by user instruction.
+
+## Acceptance checks (contract test handoff)
 
 - Duplicate YAML keys fail the contract suite.
 - The OpenAPI 3.1 validator accepts the complete specification.

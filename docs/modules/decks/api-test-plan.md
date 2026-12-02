@@ -2,16 +2,18 @@
 
 **Status:** `READY FOR CLAUDE`
 
-This plan defines observable acceptance criteria and contract scenarios for the Decks HTTP API. It is based on [`openapi.yaml`](./openapi.yaml), [`api.md`](./api.md), and [`spec.md`](./spec.md). It does not prescribe application internals. The repository has no application implementation yet. The OpenAPI contract checks are executable; HTTP, domain, and PostgreSQL scenarios remain specifications for implementation.
+This plan defines observable acceptance criteria and contract scenarios for the Decks HTTP API. It is based on [`openapi.yaml`](./openapi.yaml), [`api.md`](./api.md), and [`spec.md`](./spec.md). It does not prescribe application internals. The repository has a FastAPI and test-infrastructure skeleton, but no Decks endpoint behavior yet. The OpenAPI contract checks are executable; HTTP, domain, and PostgreSQL scenarios remain specifications for implementation.
+
+**Test-first requirement:** For each behavior, write its executable test from these approved scenarios before implementing the corresponding application behavior. Do not satisfy planned tests with test-only stubs or weaken the acceptance criteria to fit an implementation.
 
 ## Running the current checks
 
-The current executable tests validate the OpenAPI contract. From the repository root, create and activate a virtual environment, install `requirements-test.txt`, then run `python -m pytest` or `python -m pytest -m contract`. See the repository [README](../../../README.md) for the full commands. HTTP, domain, and PostgreSQL scenarios below are planned checks; they need the backend implementation and test database setup first.
+The current executable tests validate the OpenAPI contract. From the repository root, create and activate a virtual environment, install `requirements-test.txt`, then run `python -m pytest` or `python -m pytest -m contract`. See the repository [README](../../../README.md) for the full commands. HTTP, domain, and PostgreSQL scenarios below are planned checks. The test database (`compose.test.yaml`), per-test rollback fixtures, and the controlled seed in `tests/fixtures/postgres/decks_test_seed.sql` are in place; see the README for setup and suite selection.
 
 ## Test layers
 
 - **OpenAPI contract checks:** parse the OpenAPI 3.1 document, reject duplicate YAML keys, and validate representative request and response payloads against the referenced schemas.
-- **HTTP API acceptance tests:** exercise the running API and verify status, media type, response shape, state transitions, and stable error codes.
+- **HTTP API acceptance tests:** exercise the FastAPI app in-process through Starlette `TestClient` and verify status, media type, response shape, state transitions, and stable error codes.
 - **Domain unit tests:** verify answer assessment, review-priority scores, calendar boundaries, and other deterministic rules without HTTP or PostgreSQL.
 - **PostgreSQL integration tests:** verify transaction boundaries, uniqueness constraints, idempotency persistence, and concurrency behavior.
 

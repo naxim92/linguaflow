@@ -12,6 +12,7 @@ This repository uses one repeatable workflow for every functional module: Codex 
 ## During implementation
 
 - Work only on tasks listed in the identified module's implementation plan; keep changes small and reviewable.
+- Follow test-first development: write executable tests for approved acceptance criteria before implementing the corresponding behavior, then make the implementation pass those tests.
 - Preserve existing user changes and unrelated files. Do not overwrite or remove work you did not create.
 - Follow existing project patterns. Do not introduce a framework, dependency, service, or infrastructure platform without a reason recorded in the design or an explicit decision from the user.
 - Add or update checks that cover the agreed acceptance criteria. Do not weaken or delete checks to make a change pass.

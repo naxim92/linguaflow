@@ -1,6 +1,8 @@
 [tool.pytest.ini_options]
 minversion = "8.3"
 testpaths = ["tests"]
+# Makes the Decks backend package (decks_api) importable from tests.
+pythonpath = ["modules/decks/backend"]
 addopts = ["--strict-markers", "-ra"]
 markers = [
   "contract: validates the OpenAPI contract and its declared routes/schemas",

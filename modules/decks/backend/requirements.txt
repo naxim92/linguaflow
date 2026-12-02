@@ -1,0 +1,12 @@
+# Runtime/API dependencies for the Decks backend (decks_api package).
+# Kept separate from the contract-only requirements-test.txt at the repo root
+# (D-025): the contract suite must keep running without these installed.
+fastapi>=0.115,<1
+# Starlette 1.2+ makes TestClient use httpx2; older releases need legacy httpx,
+# which current Starlette accepts only with a StarletteDeprecationWarning.
+starlette>=1.2,<2
+# Required by Starlette/FastAPI TestClient for in-process HTTP API tests (D-024).
+httpx2>=2,<3
+# Synchronous PostgreSQL driver for the database connection provider (D-025).
+# The binary extra bundles libpq, so no system PostgreSQL client library is needed.
+psycopg[binary]>=3.2,<4
