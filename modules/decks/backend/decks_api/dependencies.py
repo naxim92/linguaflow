@@ -33,6 +33,10 @@ class Settings:
     database_url: str | None = None
 
 
+class DatabaseNotConfiguredError(RuntimeError):
+    """The app was built without ``Settings.database_url``."""
+
+
 def system_clock() -> datetime:
     """Return the current UTC instant."""
     return datetime.now(UTC)
@@ -47,11 +51,12 @@ def get_db_connection(request: Request) -> Iterator[psycopg.Connection]:
     """Provide a synchronous psycopg 3 connection for one request.
 
     The connection's context manager commits on success and rolls back on
-    error. Raises ``RuntimeError`` when the app has no ``database_url``.
+    error. Raises ``DatabaseNotConfiguredError`` (a ``RuntimeError``) when
+    the app has no ``database_url``.
     """
     settings: Settings = request.app.state.settings
     if settings.database_url is None:
-        raise RuntimeError("Decks API database is not configured: Settings.database_url is None")
+        raise DatabaseNotConfiguredError("Decks API database is not configured: Settings.database_url is None")
 
     import psycopg
 

@@ -12,8 +12,8 @@ Decks API design artifacts:
 
 ## Running tests
 
-The repository has a FastAPI application and API test infrastructure skeleton;
-Decks endpoint behavior is not implemented yet. The runnable contract suite
+The repository has the Decks FastAPI backend (`modules/decks/backend/decks_api`)
+implementing every operation of the OpenAPI contract. The runnable contract suite
 checks the Decks OpenAPI contract statically: duplicate YAML keys, OpenAPI 3.1
 validity, every declared route/method/operation ID, parameters, response
 statuses and media types, shared Problem Details error responses, and
@@ -36,9 +36,10 @@ python -m pytest -m contract
 
 The pytest configuration reserves `unit`, `api`, and `postgres` markers for the
 domain, HTTP, and database tests described in the [test plan](docs/modules/decks/api-test-plan.md).
-HTTP acceptance tests for the scenarios in the test plan are written test-first
-(D-023): until the Decks endpoints are implemented they fail, by design, with
-`404 Not Found` from the empty router. Every response they receive is checked
+HTTP acceptance tests for the scenarios in the test plan were written test-first
+(D-023) and pass against the implemented endpoints. Unit tests in `tests/unit`
+cover the domain policies (answer evaluation, review priority, period
+boundaries) without HTTP or PostgreSQL. Every API response is checked
 against the OpenAPI contract (declared status, media type, body schema). The
 `decks` fixture drives the API over `postgres_client` with the controlled seed
 loaded; the app clock is replaced by a controllable `test_clock` (default
@@ -89,6 +90,15 @@ test settings, vocabulary, and accepted answers are loaded by `decks_test_data`
 from [`tests/fixtures/postgres/decks_test_seed.sql`](tests/fixtures/postgres/decks_test_seed.sql),
 separately from production content and schema migrations.
 
+### Health probes
+
+The app exposes operational probes at its root, outside the versioned Decks
+contract and without context headers: `GET /health/live` returns `200`
+whenever the process serves HTTP (it never touches the database);
+`GET /health/ready` returns `200` only when the database is reachable and the
+`decks.decks_settings` row is loaded, otherwise `503` Problem Details
+(`DEPENDENCY_UNAVAILABLE` or `NOT_READY`).
+
 Choosing a suite:
 
 ```sh
@@ -96,4 +106,5 @@ python -m pytest -m contract           # contract only: no backend deps, no Post
 python -m pytest -m "not postgres"     # everything that does not need PostgreSQL
 python -m pytest -m api                # API tests; PostgreSQL-backed ones need the DSN above
 python -m pytest -m postgres           # PostgreSQL-backed tests only
+python -m pytest -m unit               # domain policy unit tests (backend deps, no PostgreSQL)
 ```

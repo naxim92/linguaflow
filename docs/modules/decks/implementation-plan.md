@@ -65,6 +65,30 @@ See [D-024 through D-026](./decisions.md): use in-process `TestClient`, package 
 
 The next action is to implement the endpoints test-first until `python -m pytest -m api` passes against the test database.
 
+## Backend implementation
+
+**Status:** `IN REVIEW` — all operations of `openapi.yaml` are implemented in `modules/decks/backend/decks_api`; `python -m pytest` passes against the test database (HTTP tests unchanged).
+
+- `context.py` — validates the context headers (`400 INVALID_CONTEXT`); `problems.py` — Problem Details for every error, `psycopg.OperationalError` → `503` (D-030).
+- `schemas.py` — strict request bodies (unknown properties, type coercion, duplicate filter values → `422`).
+- `domain/` — answer evaluation (case folding + Levenshtein), review priority and weighted draw (D-018), calendar period boundaries. Covered by `tests/unit/test_domain_policies.py`.
+- `service.py` — plain-SQL operations; each runs in `connection.transaction()` and raises domain errors inside it, so rejected requests persist nothing. Card reservation locks the batch row (`SELECT … FOR UPDATE`) to serialize quota use.
+
+Behaviors the packet leaves open, implemented as follows (please confirm or adjust):
+
+1. An unknown tag key in session filters returns `422 VALIDATION_ERROR` (field `filters.tags`), because filters are stored by tag ID; unknown parts of speech are stored and simply match nothing.
+2. A missing or over-long `Idempotency-Key` returns `400 INVALID_CONTEXT`.
+3. `next-card` while the current card awaits an answer returns `409 CARD_NOT_ASSESSED` (D-031 leaves the code open); an `abandoned` session returns `409 SESSION_NOT_ACTIVE`; answering a card in a non-active session returns `409 SESSION_NOT_ACTIVE` (identical replays still succeed).
+4. `Session.current_card` is the latest card of the session while it is awaiting an answer or assessed but unrated, so a resumed client can finish rating; it is `null` once rated.
+5. Idempotency keys are stored as-is in the globally unique `answer_assessment.idempotency_key` (database schema); a key already used by another user returns `409 IDEMPOTENCY_KEY_REUSED` without disclosing anything.
+6. `GET /filters` uses today's batch CEFR snapshot when a batch exists, else `X-CEFR-Level`; only active items with an accepted answer in the interface locale contribute. Card selection likewise requires an accepted answer in the session locale.
+7. `GET /progress` filters attempts by the current `X-CEFR-Level` against each batch's CEFR snapshot (progress is separated by CEFR level); interface locale does not partition it.
+8. A malformed `sessionId`/`cardId` (not a UUID) is treated as not found (`404`).
+
+9. Health probes are mounted at the application root, not under `/api/v1/decks` and not in `openapi.yaml` (they are operational, not part of the client contract): `GET /health/live` → `200 {"status":"ok"}` without touching the database; `GET /health/ready` → `200` when the database is reachable and `decks_settings` is loaded, else `503` Problem Details with `DEPENDENCY_UNAVAILABLE` (unreachable/unconfigured database) or `NOT_READY` (schema missing, missing grants, or no settings row). Covered by `tests/api/test_health.py`.
+
+Not done in this step: the CT-14 concurrency test (needs committed data outside the rollback-only fixture), a Dockerfile, and shared structured-logging configuration.
+
 ## Acceptance checks (contract test handoff)
 
 - Duplicate YAML keys fail the contract suite.
