@@ -1,0 +1,14 @@
+# Build context is modules/decks/frontend (the OpenAPI contract comes from the
+# separate `contracts` build context). Keep host artifacts and secrets out.
+node_modules
+dist
+src/api/generated
+test-results
+playwright-report
+blob-report
+playwright/.cache
+*.tsbuildinfo
+.env
+.env.*
+Dockerfile
+.dockerignore

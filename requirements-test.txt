@@ -1,0 +1,9 @@
+# Test tooling for the OpenAPI contract suite. Add runtime/API dependencies with
+# the backend implementation instead of coupling them to this docs-only repo.
+pytest>=8.3,<10
+openapi-spec-validator>=0.7,<1
+# Imported directly by modules/decks/tests/contract to validate representative payloads
+# against the contract schemas (already transitive deps of the spec validator).
+openapi-schema-validator>=0.6,<1
+referencing>=0.28,<1
+ruamel.yaml>=0.18,<0.19

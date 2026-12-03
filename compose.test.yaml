@@ -1,0 +1,72 @@
+# Disposable PostgreSQL database for Decks API/PostgreSQL tests (D-025, D-026).
+#
+# Separate from any development/production Compose setup. Data lives on tmpfs,
+# so `down` (or a container restart) discards it. All credentials below are
+# test-only and must never be reused elsewhere.
+#
+#   Start + migrate:  docker compose -f compose.test.yaml run --rm migrate
+#   Test DSN:         postgresql://decks_app:decks_app_test_password@127.0.0.1:55432/decks_api_test
+#   Tear down:        docker compose -f compose.test.yaml down --remove-orphans
+#
+# Override the published loopback port with DECKS_TEST_DB_PORT (and the DSN to
+# match). The database name is fixed: the pytest fixture refuses any database
+# other than decks_api_test.
+name: decks-api-test
+
+x-liquibase: &liquibase
+  image: liquibase/liquibase:4.31.1
+  restart: "no"
+  volumes:
+    - ./modules/decks/db/liquibase:/liquibase/changelog:ro
+  networks:
+    - decks-test
+
+services:
+  db:
+    image: postgres:17
+    restart: "no"
+    environment:
+      POSTGRES_DB: decks_api_test
+      POSTGRES_USER: decks_test_superuser
+      POSTGRES_PASSWORD: decks_test_superuser_password
+    ports:
+      # Loopback only, non-default host port.
+      - "127.0.0.1:${DECKS_TEST_DB_PORT:-55432}:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U decks_test_superuser -d decks_api_test"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    networks:
+      - decks-test
+
+  # Roles, schemas and grants from bootstrap/bootstrap.sql, run as superuser.
+  bootstrap:
+    <<: *liquibase
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      LIQUIBASE_COMMAND_URL: jdbc:postgresql://db:5432/decks_api_test
+      LIQUIBASE_COMMAND_USERNAME: decks_test_superuser
+      LIQUIBASE_COMMAND_PASSWORD: decks_test_superuser_password
+      decks_migrator_password: decks_migrator_test_password
+      decks_app_password: decks_app_test_password
+    command: ["--defaults-file=/liquibase/changelog/bootstrap.properties", "update"]
+
+  # Schema changelog (changelog/db.changelog-master.yaml), run as decks_migrator.
+  migrate:
+    <<: *liquibase
+    depends_on:
+      bootstrap:
+        condition: service_completed_successfully
+    environment:
+      LIQUIBASE_COMMAND_URL: jdbc:postgresql://db:5432/decks_api_test
+      LIQUIBASE_COMMAND_USERNAME: decks_migrator
+      LIQUIBASE_COMMAND_PASSWORD: decks_migrator_test_password
+    command: ["--defaults-file=/liquibase/changelog/liquibase.properties", "update"]
+
+networks:
+  decks-test:

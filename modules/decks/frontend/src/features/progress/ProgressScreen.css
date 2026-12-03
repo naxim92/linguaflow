@@ -1,0 +1,32 @@
+.progress__periods {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.progress__periods legend {
+  float: left;
+  margin-right: 0.5rem;
+  font-weight: 600;
+}
+
+.progress__period {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.5rem;
+}
+
+.progress__facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+}
+
+.progress__scale {
+  margin-bottom: 0;
+  color: var(--color-muted);
+}

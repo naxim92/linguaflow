@@ -1,0 +1,110 @@
+.card__toolbar {
+  display: flex;
+  justify-content: flex-start;
+}
+
+.card__meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 0 1rem;
+}
+
+.card__prompt {
+  margin: 0.25rem 0;
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.card__card-meta {
+  margin: 0;
+  color: var(--color-muted);
+}
+
+.card__answer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.card__answer label {
+  font-weight: 600;
+}
+
+.card__answer input {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.4rem 0.6rem;
+  font: inherit;
+  font-size: 1.15rem;
+}
+
+.card__saving {
+  min-height: 1.5em;
+  margin: 0.5rem 0;
+  color: var(--color-muted);
+}
+
+/* Assessment: color is paired with an icon and a text label. */
+.card__result {
+  border-width: 2px;
+}
+
+.card__result--exact {
+  border-color: var(--color-exact);
+}
+
+.card__result--near {
+  border-color: var(--color-near);
+}
+
+.card__result--incorrect {
+  border-color: var(--color-incorrect);
+}
+
+.card__outcome {
+  margin: 0 0 0.5rem;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.card__result--exact .card__outcome {
+  color: var(--color-exact);
+}
+
+.card__result--near .card__outcome {
+  color: var(--color-near);
+}
+
+.card__result--incorrect .card__outcome {
+  color: var(--color-incorrect);
+}
+
+.card__rating fieldset {
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.card__rating legend {
+  margin-bottom: 0.5rem;
+  font-weight: 600;
+}
+
+.card__rating-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.card__rating .primary,
+.card__answer button {
+  width: 100%;
+  font-weight: 600;
+}
+
+.card__terminal-title {
+  margin-top: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+}

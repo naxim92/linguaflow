@@ -1,0 +1,770 @@
+openapi: 3.1.0
+info:
+  title: Decks API
+  version: 1.0.0
+  summary: Typed-recall vocabulary practice
+  description: >-
+    Versioned API for daily practice batches, sessions, answer assessments,
+    difficulty ratings, and progress history. See api.md for state and
+    transaction requirements.
+servers:
+  - url: /api/v1/decks
+    description: Hosting application API base path
+tags:
+  - name: Daily batch
+  - name: Sessions
+  - name: Cards
+  - name: Progress
+paths:
+  /daily-batch:
+    get:
+      tags: [Daily batch]
+      operationId: getCurrentDailyBatch
+      summary: Read today's unique-word allowance
+      description: Read-only. The client supplies today's local date and device timezone. If no batch exists for that date, return zero used and the configured quota.
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - $ref: '#/components/parameters/LearningLanguage'
+        - $ref: '#/components/parameters/InterfaceLocale'
+        - $ref: '#/components/parameters/CefrLevel'
+        - $ref: '#/components/parameters/DeviceTimezone'
+        - $ref: '#/components/parameters/LocalDate'
+      responses:
+        '200':
+          description: Current daily allowance status.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DailyBatchStatus'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /sessions:
+    get:
+      tags: [Sessions]
+      operationId: listSessions
+      summary: List today's practice sessions
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - $ref: '#/components/parameters/LearningLanguage'
+        - $ref: '#/components/parameters/InterfaceLocale'
+        - $ref: '#/components/parameters/CefrLevel'
+        - $ref: '#/components/parameters/DeviceTimezone'
+        - $ref: '#/components/parameters/LocalDate'
+        - name: status
+          in: query
+          description: Optional session status filter. An unsupported value returns 400 INVALID_FILTER.
+          schema:
+            $ref: '#/components/schemas/SessionStatus'
+      responses:
+        '200':
+          description: Sessions belonging to today's batch.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SessionSummary'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+    post:
+      tags: [Sessions]
+      operationId: createSession
+      summary: Create a session in today's batch
+      description: Creates or reuses the daily batch atomically. Filters are optional and default to empty.
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - $ref: '#/components/parameters/LearningLanguage'
+        - $ref: '#/components/parameters/InterfaceLocale'
+        - $ref: '#/components/parameters/CefrLevel'
+        - $ref: '#/components/parameters/DeviceTimezone'
+        - $ref: '#/components/parameters/LocalDate'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSessionRequest'
+      responses:
+        '201':
+          description: Session created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /filters:
+    get:
+      tags: [Sessions]
+      operationId: getAvailableFilters
+      summary: List available session filter values
+      description: Returns filter options for the current learning language and CEFR context.
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - $ref: '#/components/parameters/LearningLanguage'
+        - $ref: '#/components/parameters/InterfaceLocale'
+        - $ref: '#/components/parameters/CefrLevel'
+        - $ref: '#/components/parameters/DeviceTimezone'
+        - $ref: '#/components/parameters/LocalDate'
+      responses:
+        '200':
+          description: Available tag and part-of-speech values.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AvailableFilters'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /sessions/{sessionId}:
+    get:
+      tags: [Sessions]
+      operationId: getSession
+      summary: Retrieve or resume a session
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/UserId'
+        - $ref: '#/components/parameters/LearningLanguage'
+        - $ref: '#/components/parameters/InterfaceLocale'
+        - $ref: '#/components/parameters/CefrLevel'
+        - $ref: '#/components/parameters/DeviceTimezone'
+        - $ref: '#/components/parameters/LocalDate'
+      responses:
+        '200':
+          description: Session state, including a current assigned card if one is awaiting an answer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /sessions/{sessionId}/next-card:
+    post:
+      tags: [Cards]
+      operationId: reserveNextCard
+      summary: Reserve the next eligible card
+      description: State-changing operation. The response uses HTTP 200 for a reserved card and for normal terminal outcomes (`session_complete`, `daily_limit_reached`, `no_matching_words`). HTTP 404/409 are reserved for missing resources or invalid state transitions.
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/UserId'
+        - $ref: '#/components/parameters/LearningLanguage'
+        - $ref: '#/components/parameters/InterfaceLocale'
+        - $ref: '#/components/parameters/CefrLevel'
+        - $ref: '#/components/parameters/DeviceTimezone'
+        - $ref: '#/components/parameters/LocalDate'
+      responses:
+        '200':
+          description: A card was assigned or the session has no further card in its current state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NextCardResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /cards/{cardId}/answer:
+    post:
+      tags: [Cards]
+      operationId: submitAnswer
+      summary: Submit and assess an answer
+      description: Persist one assessment per card atomically. The idempotency key is scoped to the user and operation; its request fingerprint includes cardId and parsed JSON field values. Retries must reuse the same key and request values. Reusing a key with any different card or answer returns 409. A new key for an already assessed card returns 409 CARD_ALREADY_ASSESSED.
+      parameters:
+        - $ref: '#/components/parameters/CardId'
+        - $ref: '#/components/parameters/UserId'
+        - $ref: '#/components/parameters/LearningLanguage'
+        - $ref: '#/components/parameters/InterfaceLocale'
+        - $ref: '#/components/parameters/CefrLevel'
+        - $ref: '#/components/parameters/DeviceTimezone'
+        - $ref: '#/components/parameters/LocalDate'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmitAnswerRequest'
+      responses:
+        '200':
+          description: Assessment was saved or an identical idempotent replay was returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnswerAssessment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /cards/{cardId}/rating:
+    put:
+      tags: [Cards]
+      operationId: setCardDifficultyRating
+      summary: Record recall difficulty
+      description: A rating may be recorded only after assessment. Repeating the same value is idempotent; changing it after save conflicts.
+      parameters:
+        - $ref: '#/components/parameters/CardId'
+        - $ref: '#/components/parameters/UserId'
+        - $ref: '#/components/parameters/LearningLanguage'
+        - $ref: '#/components/parameters/InterfaceLocale'
+        - $ref: '#/components/parameters/CefrLevel'
+        - $ref: '#/components/parameters/DeviceTimezone'
+        - $ref: '#/components/parameters/LocalDate'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetRatingRequest'
+      responses:
+        '200':
+          description: Rating was recorded or the same rating was replayed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Rating'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /progress:
+    get:
+      tags: [Progress]
+      operationId: getProgress
+      summary: Read progress for a calendar period
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - $ref: '#/components/parameters/LearningLanguage'
+        - $ref: '#/components/parameters/InterfaceLocale'
+        - $ref: '#/components/parameters/CefrLevel'
+        - $ref: '#/components/parameters/DeviceTimezone'
+        - $ref: '#/components/parameters/LocalDate'
+        - name: period
+          in: query
+          required: true
+          description: Current calendar day, ISO week (Monday–Sunday), or calendar month in the supplied device timezone and local date.
+          schema:
+            type: string
+            enum: [day, week, month]
+      responses:
+        '200':
+          description: Aggregate attempt history. Locale is recorded on attempts but does not partition mastery.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProgressSummary'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+components:
+  parameters:
+    UserId:
+      name: X-User-Id
+      in: header
+      required: true
+      description: Trusted identity context injected by the hosting application; never trust a client-supplied value directly.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 200
+    LearningLanguage:
+      name: X-Learning-Language
+      in: header
+      required: true
+      description: BCP 47 language tag for vocabulary being learned, for example `ru`.
+      schema:
+        type: string
+        minLength: 2
+        maxLength: 35
+    InterfaceLocale:
+      name: X-Interface-Locale
+      in: header
+      required: true
+      description: BCP 47 locale for translations and prompts, for example `en-US`.
+      schema:
+        type: string
+        minLength: 2
+        maxLength: 35
+    CefrLevel:
+      name: X-CEFR-Level
+      in: header
+      required: true
+      description: Current global CEFR level. Existing daily batches use their saved level snapshot.
+      schema:
+        $ref: '#/components/schemas/CefrLevel'
+    DeviceTimezone:
+      name: X-Device-Timezone
+      in: header
+      required: true
+      description: IANA timezone ID read by the client from the device's regional settings.
+      schema:
+        type: string
+        examples: [Europe/Moscow]
+    LocalDate:
+      name: X-Local-Date
+      in: header
+      required: true
+      description: Current calendar date calculated by the client in X-Device-Timezone, formatted as YYYY-MM-DD.
+      schema:
+        type: string
+        format: date
+    SessionId:
+      name: sessionId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    CardId:
+      name: cardId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Client-generated opaque key, unique per user and operation; reuse only for retries of the identical card and answer payload. Retained for the lifetime of the assessment.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 200
+  responses:
+    BadRequest:
+      description: Invalid or missing request context or malformed filter, including an unsupported session status.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: The hosting application could not authenticate the request.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: The hosting application denied access.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: The resource does not exist in the caller's scope.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Conflict:
+      description: The requested state transition conflicts with the current resource state.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    ValidationError:
+      description: Request fields failed schema or domain validation.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unavailable:
+      description: A required persistence or service dependency is unavailable; write was not acknowledged as saved.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    CefrLevel:
+      type: string
+      enum: [A1, A2, B1, B2, C1, C2]
+    SessionStatus:
+      type: string
+      enum: [active, complete, abandoned]
+    AssessmentOutcome:
+      type: string
+      enum: [exact, near, incorrect]
+    AssessmentColor:
+      type: string
+      enum: [green, yellow, red]
+    DailyBatchStatus:
+      type: object
+      required: [batch_id, batch_date, timezone, learning_language, cefr_level, quota_limit, presented_count, remaining_count]
+      properties:
+        batch_id:
+          type: [string, 'null']
+          format: uuid
+        batch_date:
+          type: string
+          format: date
+        timezone:
+          type: string
+          examples: [Europe/Moscow]
+        learning_language:
+          type: string
+        cefr_level:
+          oneOf:
+            - $ref: '#/components/schemas/CefrLevel'
+            - type: 'null'
+          description: Null until a batch is created; otherwise the saved batch snapshot.
+        quota_limit:
+          type: integer
+          minimum: 0
+        presented_count:
+          type: integer
+          minimum: 0
+        remaining_count:
+          type: integer
+          minimum: 0
+    SessionFilters:
+      type: object
+      additionalProperties: false
+      properties:
+        tags:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            minLength: 1
+        parts_of_speech:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            minLength: 1
+    AvailableFilters:
+      type: object
+      required: [tags, parts_of_speech]
+      properties:
+        tags:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+        parts_of_speech:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            minLength: 1
+    CreateSessionRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        filters:
+          $ref: '#/components/schemas/SessionFilters'
+    SessionSummary:
+      type: object
+      required: [id, status, learning_language, interface_locale, cefr_level, filters, created_at, presented_count]
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/SessionStatus'
+        learning_language:
+          type: string
+        interface_locale:
+          type: string
+        cefr_level:
+          $ref: '#/components/schemas/CefrLevel'
+        filters:
+          $ref: '#/components/schemas/SessionFilters'
+        created_at:
+          type: string
+          format: date-time
+        presented_count:
+          type: integer
+          minimum: 0
+    Session:
+      allOf:
+        - $ref: '#/components/schemas/SessionSummary'
+        - type: object
+          required: [daily_batch_id, updated_at, current_card]
+          properties:
+            daily_batch_id:
+              type: string
+              format: uuid
+            updated_at:
+              type: string
+              format: date-time
+            current_card:
+              oneOf:
+                - $ref: '#/components/schemas/Card'
+                - type: 'null'
+    Card:
+      type: object
+      required: [id, session_id, prompt, learning_language, interface_locale, part_of_speech, tags, state]
+      properties:
+        id:
+          type: string
+          format: uuid
+        session_id:
+          type: string
+          format: uuid
+        prompt:
+          type: string
+          description: Vocabulary text in the learning language.
+        learning_language:
+          type: string
+        interface_locale:
+          type: string
+        part_of_speech:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        state:
+          type: string
+          enum: [awaiting_answer, assessed, rated]
+        presented_at:
+          type: string
+          format: date-time
+    NextCardResult:
+      oneOf:
+        - type: object
+          required: [kind, card, quota]
+          properties:
+            kind:
+              const: card
+            card:
+              $ref: '#/components/schemas/Card'
+            quota:
+              $ref: '#/components/schemas/QuotaUsage'
+        - type: object
+          required: [kind, quota]
+          properties:
+            kind:
+              type: string
+              enum: [session_complete, daily_limit_reached, no_matching_words]
+            quota:
+              $ref: '#/components/schemas/QuotaUsage'
+    QuotaUsage:
+      type: object
+      required: [limit, presented, remaining]
+      properties:
+        limit:
+          type: integer
+          minimum: 0
+        presented:
+          type: integer
+          minimum: 0
+        remaining:
+          type: integer
+          minimum: 0
+    SubmitAnswerRequest:
+      type: object
+      additionalProperties: false
+      required: [answer]
+      properties:
+        answer:
+          type: string
+          description: Submitted text is compared after Unicode case folding only; whitespace and punctuation are significant. An empty string is valid and assesses as incorrect because canonical answers must be non-empty.
+          maxLength: 5000
+    AnswerAssessment:
+      type: object
+      required: [card_id, answer, outcome, color, canonical_answer, edit_distance, error_percentage, threshold_percentage, assessed_at]
+      properties:
+        card_id:
+          type: string
+          format: uuid
+        answer:
+          type: string
+        outcome:
+          $ref: '#/components/schemas/AssessmentOutcome'
+        color:
+          $ref: '#/components/schemas/AssessmentColor'
+        canonical_answer:
+          type: string
+        edit_distance:
+          type: integer
+          minimum: 0
+        error_percentage:
+          type: number
+          minimum: 0
+          maximum: 100
+        threshold_percentage:
+          type: number
+          minimum: 0
+          maximum: 100
+        assessed_at:
+          type: string
+          format: date-time
+        rating:
+          oneOf:
+            - $ref: '#/components/schemas/Rating'
+            - type: 'null'
+    SetRatingRequest:
+      type: object
+      additionalProperties: false
+      required: [value]
+      properties:
+        value:
+          type: integer
+          minimum: 1
+          maximum: 5
+    Rating:
+      type: object
+      required: [card_id, value, recorded_at]
+      properties:
+        card_id:
+          type: string
+          format: uuid
+        value:
+          type: integer
+          minimum: 1
+          maximum: 5
+        recorded_at:
+          type: string
+          format: date-time
+    ProgressSummary:
+      type: object
+      required: [period, timezone, starts_at, ends_at, attempts, successful_attempts, success_rate, outcomes, mean_difficulty]
+      properties:
+        period:
+          type: string
+          enum: [day, week, month]
+        timezone:
+          type: string
+        starts_at:
+          type: string
+          format: date-time
+          description: Inclusive beginning of the selected calendar period, represented in UTC.
+        ends_at:
+          type: string
+          format: date-time
+          description: Exclusive end of the selected calendar period, represented in UTC.
+        attempts:
+          type: integer
+          minimum: 0
+        successful_attempts:
+          type: integer
+          minimum: 0
+          description: Count of exact and near outcomes.
+        success_rate:
+          type: [number, 'null']
+          minimum: 0
+          maximum: 1
+        outcomes:
+          type: object
+          required: [exact, near, incorrect]
+          properties:
+            exact:
+              type: integer
+              minimum: 0
+            near:
+              type: integer
+              minimum: 0
+            incorrect:
+              type: integer
+              minimum: 0
+        mean_difficulty:
+          type: [number, 'null']
+          minimum: 1
+          maximum: 5
+    Problem:
+      type: object
+      description: RFC 9457 Problem Details extended with stable Decks error metadata.
+      required: [type, title, status, detail, code, request_id]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri-reference
+        code:
+          type: string
+          examples: [VALIDATION_ERROR]
+        request_id:
+          type: string
+        errors:
+          type: array
+          items:
+            type: object
+            required: [field, code, message]
+            properties:
+              field:
+                type: string
+              code:
+                type: string
+              message:
+                type: string
