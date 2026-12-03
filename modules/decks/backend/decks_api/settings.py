@@ -22,6 +22,7 @@ from __future__ import annotations
 import os
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from urllib.parse import urlsplit
 
 LOG_LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL")
 
@@ -70,6 +71,7 @@ class Settings:
     database_url: str | None = field(default=None, repr=False)
     log_level: str = "INFO"
     dev_context: DevContext | None = None
+    cors_allowed_origins: tuple[str, ...] = ()
 
     @classmethod
     def from_env(cls, environ: Mapping[str, str] | None = None) -> Settings:
@@ -86,7 +88,46 @@ class Settings:
             raise SettingsError("DECKS_DEV_CONTEXT must be true or false.")
         dev_context = _dev_context(environ) if flag in _TRUE else None
 
-        return cls(database_url=database_url, log_level=log_level, dev_context=dev_context)
+        cors_allowed_origins = _cors_origins(environ.get("DECKS_CORS_ALLOWED_ORIGINS", ""))
+
+        return cls(
+            database_url=database_url,
+            log_level=log_level,
+            dev_context=dev_context,
+            cors_allowed_origins=cors_allowed_origins,
+        )
+
+
+def _cors_origins(value: str) -> tuple[str, ...]:
+    """Parse the explicit CORS allowlist; every entry must be a bare http(s) origin."""
+    origins: list[str] = []
+    for raw in value.split(","):
+        entry = raw.strip()
+        if not entry:
+            continue
+        origin = entry[:-1] if entry.endswith("/") else entry
+        try:
+            parts = urlsplit(origin)
+            parts.port  # noqa: B018 - raises ValueError for an invalid port
+        except ValueError:
+            parts = None
+        if (
+            parts is None
+            or parts.scheme not in ("http", "https")
+            or not parts.hostname
+            or parts.username is not None
+            or parts.path
+            or parts.query
+            or parts.fragment
+            or origin != f"{parts.scheme}://{parts.netloc}"
+        ):
+            raise SettingsError(
+                "DECKS_CORS_ALLOWED_ORIGINS must list origins like http://localhost:8080 "
+                f"(scheme://host[:port], no path or wildcard); got {entry!r}."
+            )
+        if origin not in origins:
+            origins.append(origin)
+    return tuple(origins)
 
 
 def _dev_context(environ: Mapping[str, str]) -> DevContext:

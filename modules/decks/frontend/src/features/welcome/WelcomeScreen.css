@@ -1,0 +1,47 @@
+.welcome__hint {
+  color: var(--color-muted);
+}
+
+.welcome__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin: 0 0 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.5rem;
+}
+
+.welcome__filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.welcome__sessions {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.welcome__sessions li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-block: 0.5rem;
+  border-top: 1px solid #e2e2e8;
+}
+
+.welcome__sessions li:first-child {
+  border-top: none;
+}
+
+.welcome__session-meta {
+  color: var(--color-muted);
+}
+
+.welcome__start {
+  width: 100%;
+  font-weight: 600;
+}

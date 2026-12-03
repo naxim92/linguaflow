@@ -1,6 +1,6 @@
 # Decks — frontend implementation plan
 
-**Status:** `READY FOR CLAUDE`
+**Status:** `IN REVIEW`
 
 ## Handoff scope
 
@@ -53,7 +53,7 @@ The tests stop at the welcome screen's start/resume action boundary. They do not
 
 **Check (reported by Claude Code):** clean dependency install, typecheck, lint, and production build succeeded with Node 24.23.0. The frontend can be built without building the API image.
 
-### 2. Add the request-context and API client boundary — current task
+### 2. Add the request-context and API client boundary — complete (in review)
 
 - Define a typed context adapter for user identity, learning language, interface locale, and CEFR level. Use replaceable development values until the hosting app/account module provides them.
 - Derive `X-Device-Timezone` with the browser's IANA timezone and `X-Local-Date` from the current date in that timezone. Recompute these for requests rather than caching yesterday's date across a local midnight.
@@ -71,7 +71,7 @@ The tests stop at the welcome screen's start/resume action boundary. They do not
 
 **Check (reported by Claude Code):** API type generation, typecheck, lint, format check, and build pass. `npm run test:unit` executes 24 tests (13 component, 11 integration) and all 24 fail on missing welcome UI; `npm run test:e2e` executes three Chromium tests and all three fail on missing welcome UI. As a control, a temporary implementation passed all 27 tests and was removed. No test collection, type, or browser-launch failures remain.
 
-### 4. Implement the welcome/practice-start screen — current task
+### 4. Implement the welcome/practice-start screen — complete (in review)
 
 - Load and display today's quota using `GET /daily-batch`.
 - Load available tags and parts of speech using `GET /filters`.
@@ -81,7 +81,9 @@ The tests stop at the welcome screen's start/resume action boundary. They do not
 
 **Check:** screen tests cover initial load, session resume, filtered and unfiltered session creation, no unfinished sessions, exhausted quota, and API errors.
 
-### 5. Build the card-practice flow (later separate task; out of current scope)
+**Check (reported by Claude Code):** without modifying any test, `npm run test:unit` passes 24/24 (13 component, 11 integration) and `npm run test:e2e` passes 3/3 in Chromium; typecheck, lint, format check, and build pass. Run with Node 26.13.1 (the only Node available locally; package `engines` asks for 24). `App` keeps start/resume callbacks as no-ops until the card-practice task adds the next screen.
+
+### 5. Build the card-practice flow — implemented on user request (in review)
 
 - On session entry or resume, fetch the session state with `GET /sessions/{sessionId}` before reserving another card. This recovers a card when a previous `next-card` response was lost.
 - Reserve a card with `POST /sessions/{sessionId}/next-card`. Render terminal results distinctly: session complete, daily limit reached, or no matching words.
@@ -92,13 +94,17 @@ The tests stop at the welcome screen's start/resume action boundary. They do not
 
 **Check:** flow tests cover exact/near/incorrect rendering, canonical answer, rating required before advance, no skip action, retry behavior, response-loss recovery, resume states, and each terminal result.
 
-### 6. Build the progress history screen (later separate task; out of current scope)
+**Check (reported by Claude Code):** implemented against the approved red tests (D-036) without changing any test: `CardPracticeScreen.test.tsx` and `CardPracticeScreen.integration.test.tsx` (33 tests) and `e2e/card-practice.spec.ts` (3 Chromium) pass. Resolved behavior details are recorded as D-038.
+
+### 6. Build the progress history screen — implemented on user request (in review)
 
 - Add day, week, and month selectors backed by `GET /progress?period=...`.
 - Present attempt counts, outcomes, success rate, and mean difficulty from the API response; do not calculate alternative progress metrics in the UI.
 - Handle null rates/ratings, empty history, loading, and API errors.
 
 **Check:** screen tests cover each period, empty history, null aggregate values, loading, and API errors.
+
+**Check (reported by Claude Code):** `ProgressScreen.test.tsx` and `ProgressScreen.integration.test.tsx` (16 tests) and `e2e/progress.spec.ts` (1 Chromium) pass unchanged.
 
 ### 7. Apply accessibility and responsive behavior
 
@@ -108,13 +114,15 @@ The tests stop at the welcome screen's start/resume action boundary. They do not
 
 **Check:** automated accessibility checks cover key routes; manual keyboard and responsive review is recorded in the handoff.
 
-### 8. Package and run the full prototype locally (later separate task)
+### 8. Package and run the full prototype locally — implemented on user request (in review)
 
 - Add a separate frontend Docker image that serves the production build as static files.
 - Add a real `web` service to `compose.yaml` with a documented loopback URL and API configuration. Keep the API/database services and dev-only identity behavior as documented.
 - Document standalone frontend development, Compose startup, configuration of the API base URL, and the boundary between temporary dev context and future account-module integration.
 
 **Check:** Compose configuration builds and starts both services; the browser can load the frontend and complete a practice flow against the local seeded API.
+
+**Check (reported by Claude Code):** `docker compose up --build -d --wait` (isolated project, ports overridden to 18000/18080) brought `db`, `bootstrap`, `migrate`, `seed`, `api`, `web` up healthy. A Chromium smoke run loaded the welcome screen from the web origin, read quota/filters/sessions from the cross-origin API, and created a session (`POST /sessions` 201) with no console errors; after `down`/`up` the session persisted and Liquibase ran 0 new changesets. The practice flow past the welcome screen is not implemented yet (task 5). Backend CORS allowlist (D-037) is covered by `modules/decks/tests/api/test_cors.py` and `tests/runtime/test_settings.py`.
 
 ## Acceptance criteria
 

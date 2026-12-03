@@ -108,3 +108,44 @@ def test_unrecognised_dev_context_flag_is_rejected() -> None:
 def test_invalid_dev_context_values_fail_at_startup(name: str, value: str) -> None:
     with pytest.raises(SettingsError, match=name):
         Settings.from_env({"DECKS_DEV_CONTEXT": "true", name: value})
+
+
+# --- Browser CORS allowlist (frontend deployment wiring) ---------------------
+
+
+def test_cors_allowlist_is_empty_by_default() -> None:
+    assert Settings.from_env({}).cors_allowed_origins == ()
+    assert Settings().cors_allowed_origins == ()
+
+
+def test_cors_allowlist_from_comma_separated_origins() -> None:
+    settings = Settings.from_env(
+        {"DECKS_CORS_ALLOWED_ORIGINS": " http://localhost:8080, http://127.0.0.1:8080 ,,"}
+    )
+
+    assert settings.cors_allowed_origins == ("http://localhost:8080", "http://127.0.0.1:8080")
+
+
+def test_cors_allowlist_drops_trailing_slash_and_duplicates() -> None:
+    settings = Settings.from_env(
+        {"DECKS_CORS_ALLOWED_ORIGINS": "https://decks.example/,https://decks.example"}
+    )
+
+    assert settings.cors_allowed_origins == ("https://decks.example",)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "*",
+        "localhost:8080",
+        "ftp://localhost",
+        "http://localhost:8080/app",
+        "http://localhost:8080?x=1",
+        "http://user@localhost:8080",
+        "http://",
+    ],
+)
+def test_invalid_cors_origins_fail_at_startup(value: str) -> None:
+    with pytest.raises(SettingsError, match="DECKS_CORS_ALLOWED_ORIGINS"):
+        Settings.from_env({"DECKS_CORS_ALLOWED_ORIGINS": value})

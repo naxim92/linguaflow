@@ -1,14 +1,16 @@
-# Decks local development environment: backend only (no frontend exists yet).
+# Decks local development environment: backend API and web frontend.
 #
 #   cp .env.example .env        # development-only example values
-#   docker compose up --build   # db -> bootstrap -> migrate -> seed -> api
+#   docker compose up --build   # db -> bootstrap -> migrate -> seed -> api -> web
 #   docker compose down         # stop, keep the database volume
 #   docker compose down -v      # stop and delete the local database volume
 #
-# API: http://localhost:${DECKS_API_PORT:-8000} (loopback only). PostgreSQL is
-# not published on the host. Any failure of bootstrap, migrate or seed stops
-# the chain and the api service does not start. Separate from
-# compose.test.yaml (disposable pytest database with test-only credentials).
+# Web: http://localhost:${DECKS_WEB_PORT:-8080}; API: http://localhost:${DECKS_API_PORT:-8000}
+# (both loopback only). The browser calls the published API origin directly;
+# the API allows the web origin through its CORS allowlist. PostgreSQL is not
+# published on the host. Any failure of bootstrap, migrate or seed stops the
+# chain and neither api nor web starts. Separate from compose.test.yaml
+# (disposable pytest database with test-only credentials).
 name: decks-dev
 
 x-liquibase: &liquibase
@@ -111,6 +113,8 @@ services:
       DECKS_DEV_INTERFACE_LOCALE: ${DECKS_DEV_INTERFACE_LOCALE:-ru-RU}
       DECKS_DEV_CEFR_LEVEL: ${DECKS_DEV_CEFR_LEVEL:-A1}
       DECKS_DEV_TIMEZONE: ${DECKS_DEV_TIMEZONE:-Europe/Moscow}
+      # Browser origins allowed to call the API cross-origin (the web service).
+      DECKS_CORS_ALLOWED_ORIGINS: ${DECKS_CORS_ALLOWED_ORIGINS:-http://localhost:${DECKS_WEB_PORT:-8080},http://127.0.0.1:${DECKS_WEB_PORT:-8080}}
     ports:
       - "127.0.0.1:${DECKS_API_PORT:-8000}:8000"
     healthcheck:
@@ -124,6 +128,30 @@ services:
       timeout: 5s
       retries: 12
       start_period: 10s
+    networks:
+      - decks-dev
+
+  # Static production build of modules/decks/frontend served by nginx (no API
+  # proxy). Starts once the API is ready; the API base URL is the address the
+  # *browser* uses, so it must not be the Compose DNS name `api`.
+  web:
+    build:
+      context: ./modules/decks/frontend
+      additional_contexts:
+        contracts: ./docs/modules/decks
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      DECKS_WEB_API_BASE_URL: ${DECKS_WEB_API_BASE_URL:-http://localhost:${DECKS_API_PORT:-8000}/api/v1/decks}
+      # Same dev-only learner context as the api service.
+      DECKS_DEV_USER_ID: ${DECKS_DEV_USER_ID:-local-dev-user}
+      DECKS_DEV_LEARNING_LANGUAGE: ${DECKS_DEV_LEARNING_LANGUAGE:-en}
+      DECKS_DEV_INTERFACE_LOCALE: ${DECKS_DEV_INTERFACE_LOCALE:-ru-RU}
+      DECKS_DEV_CEFR_LEVEL: ${DECKS_DEV_CEFR_LEVEL:-A1}
+    ports:
+      - "127.0.0.1:${DECKS_WEB_PORT:-8080}:8080"
     networks:
       - decks-dev
 

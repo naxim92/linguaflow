@@ -1,18 +1,28 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { createDecksApi } from './api/client';
+import { Link } from './components/Link';
 import { apiBaseUrl } from './config';
 import { devLearnerContext } from './context/learnerContext';
 import { CardPracticeScreen } from './features/cards/CardPracticeScreen';
 import { ProgressScreen } from './features/progress/ProgressScreen';
 import { WelcomeScreen } from './features/welcome/WelcomeScreen';
+import './index.css';
+import { navigate, parseRoute, routePath, type Route } from './routes';
 
-const SESSION_ROUTE = /^\/sessions\/([^/]+)\/?$/;
+function useRoute(): Route {
+  const [route, setRoute] = useState<Route>(() => parseRoute(window.location.pathname));
+  useEffect(() => {
+    const onChange = () => setRoute(parseRoute(window.location.pathname));
+    window.addEventListener('popstate', onChange);
+    return () => window.removeEventListener('popstate', onChange);
+  }, []);
+  return route;
+}
 
 /**
- * Minimal application shell. Routes (D-036): welcome at `/`, card practice at
- * `/sessions/{sessionId}`, progress history at `/progress`. This is a
- * path-to-screen stub only; navigation between screens (start/resume, links)
- * lands with the screen implementation tasks.
+ * Application shell. Routes (D-036): welcome at `/`, card practice at
+ * `/sessions/{sessionId}`, progress history at `/progress`; Practice/History
+ * navigation, and start/resume open the session's card-practice route.
  */
 export function App() {
   const learnerContext = useMemo(() => devLearnerContext(), []);
@@ -20,21 +30,38 @@ export function App() {
     () => createDecksApi({ baseUrl: apiBaseUrl, learnerContext }),
     [learnerContext],
   );
-  const path = window.location.pathname;
+  const route = useRoute();
+  const openSession = (session: { id: string }) =>
+    navigate(routePath({ screen: 'practice', sessionId: session.id }));
+  const inPractice = route.screen !== 'progress';
 
-  const session = SESSION_ROUTE.exec(path);
-  if (session?.[1]) {
-    return <CardPracticeScreen api={api} sessionId={decodeURIComponent(session[1])} />;
-  }
-  if (path === '/progress' || path === '/progress/') {
-    return <ProgressScreen api={api} />;
-  }
   return (
-    <WelcomeScreen
-      api={api}
-      learnerContext={learnerContext}
-      onSessionStarted={() => {}}
-      onResumeSession={() => {}}
-    />
+    <div className="app">
+      <nav aria-label="Main" className="app__nav">
+        <span className="app__brand">Decks</span>
+        <Link href={routePath({ screen: 'start' })} aria-current={inPractice ? 'page' : undefined}>
+          Practice
+        </Link>
+        <Link
+          href={routePath({ screen: 'progress' })}
+          aria-current={inPractice ? undefined : 'page'}
+        >
+          History
+        </Link>
+      </nav>
+
+      {route.screen === 'start' && (
+        <WelcomeScreen
+          api={api}
+          learnerContext={learnerContext}
+          onSessionStarted={openSession}
+          onResumeSession={openSession}
+        />
+      )}
+      {route.screen === 'practice' && (
+        <CardPracticeScreen key={route.sessionId} api={api} sessionId={route.sessionId} />
+      )}
+      {route.screen === 'progress' && <ProgressScreen api={api} />}
+    </div>
   );
 }

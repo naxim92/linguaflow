@@ -1,4 +1,5 @@
 import type { CefrLevel } from '../api/types';
+import { firstValue, runtimeConfig, type RuntimeConfig } from '../config';
 
 /**
  * Learner preferences owned by the hosting application / account module.
@@ -19,14 +20,20 @@ function cefrLevel(value: string | undefined): CefrLevel {
 }
 
 /**
- * Replaceable development context for the standalone prototype. Defaults
+ * Replaceable development context for the standalone prototype. Deployment
+ * (runtime) values win over build-time `VITE_DECKS_DEV_*` values; defaults
  * match the backend's dev-only learner context (`DECKS_DEV_*`).
  */
-export function devLearnerContext(env: ImportMetaEnv = import.meta.env): LearnerContext {
+export function devLearnerContext(
+  env: ImportMetaEnv = import.meta.env,
+  runtime: RuntimeConfig = runtimeConfig(),
+): LearnerContext {
   return {
-    userId: env.VITE_DECKS_DEV_USER_ID || 'local-dev-user',
-    learningLanguage: env.VITE_DECKS_DEV_LEARNING_LANGUAGE || 'en',
-    interfaceLocale: env.VITE_DECKS_DEV_INTERFACE_LOCALE || 'ru-RU',
-    cefrLevel: cefrLevel(env.VITE_DECKS_DEV_CEFR_LEVEL),
+    userId: firstValue(runtime.devUserId, env.VITE_DECKS_DEV_USER_ID) ?? 'local-dev-user',
+    learningLanguage:
+      firstValue(runtime.devLearningLanguage, env.VITE_DECKS_DEV_LEARNING_LANGUAGE) ?? 'en',
+    interfaceLocale:
+      firstValue(runtime.devInterfaceLocale, env.VITE_DECKS_DEV_INTERFACE_LOCALE) ?? 'ru-RU',
+    cefrLevel: cefrLevel(firstValue(runtime.devCefrLevel, env.VITE_DECKS_DEV_CEFR_LEVEL)),
   };
 }

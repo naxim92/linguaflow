@@ -4,12 +4,14 @@ Standalone React + TypeScript + Vite client for the Decks module. Design:
 [`docs/modules/decks/frontend.md`](../../../docs/modules/decks/frontend.md); plan:
 [`frontend-implementation-plan.md`](../../../docs/modules/decks/frontend-implementation-plan.md).
 
-**Status:** test-first phase. Tests are written for the welcome (practice-start), card-practice and
-progress-history screens; the screens, the HTTP adapter (`src/api/client.ts`) and navigation are
-stubs, so these tests are expected to fail until each screen's implementation task.
+**Status:** the three prototype screens are implemented — practice start
+(`src/features/welcome`), card practice (`src/features/cards`) and progress history
+(`src/features/progress`) — and pass the test contracts below. The HTTP adapter is
+`src/api/client.ts`.
 
 Routes (D-036): welcome at `/`, card practice at `/sessions/{sessionId}`, progress history at
-`/progress`. `App.tsx` only maps the path to the screen stub.
+`/progress`. `src/routes.ts` maps paths to screens and navigates with `history.pushState`;
+start/resume open the session's route. The nginx image falls back to `index.html` for these paths.
 
 ## Requirements
 
@@ -34,7 +36,29 @@ The generated types are not committed (`src/api/generated/` is ignored). The rep
 contract suite remains the authoritative OpenAPI validation; the frontend only typechecks against
 the generated declarations.
 
+## Docker image and Compose
+
+`Dockerfile` builds the app (typecheck + Vite build, API types generated from the contract)
+and serves `dist/` with unprivileged nginx on port `8080` — static files only, no API proxy.
+The root `compose.yaml` runs it as the `web` service; see the root README. Standalone:
+
+```sh
+# from the repository root; `contracts` supplies docs/modules/decks/openapi.yaml
+docker build --build-context contracts=docs/modules/decks -t decks-web modules/decks/frontend
+docker run --rm -p 127.0.0.1:8080:8080 \
+  -e DECKS_WEB_API_BASE_URL=http://localhost:8000/api/v1/decks decks-web
+```
+
+At container start `docker/40-decks-config.sh` writes `/config.js`
+(`window.__DECKS_CONFIG__`) from `DECKS_WEB_API_BASE_URL` and the optional `DECKS_DEV_USER_ID`,
+`DECKS_DEV_LEARNING_LANGUAGE`, `DECKS_DEV_INTERFACE_LOCALE`, `DECKS_DEV_CEFR_LEVEL`, so one image
+works in any environment. A cross-origin API must list the web origin in its
+`DECKS_CORS_ALLOWED_ORIGINS`.
+
 ## Configuration
+
+Precedence: deployment value from `/config.js` → build-time `VITE_*` value → default.
+`public/config.js` is the empty default used by `npm run dev` and plain static hosting.
 
 | Variable                           | Default                 | Purpose                                            |
 | ---------------------------------- | ----------------------- | -------------------------------------------------- |

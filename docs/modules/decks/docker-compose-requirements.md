@@ -6,9 +6,11 @@
 
 Запускать локальную среду Decks одной командой Docker Compose для разработки и ручной проверки модуля.
 
-## Текущее состояние (backend-only)
+## Текущее состояние
 
-**Статус реализации backend-only конфигурации:** `DONE`.
+**Статус реализации backend-конфигурации:** `DONE`. **Сервис `web`:** реализован (`IN REVIEW`), см. D-037 и раздел «Web frontend (`web`)» ниже.
+
+Исторически (до появления frontend):
 
 Реализовано по [backend-launch-handoff.md](./backend-launch-handoff.md): корневой `compose.yaml` поднимает `db` → `bootstrap` → `migrate` → `seed` → `api`; команды, переменные `.env` и URL описаны в корневом README. Frontend в репозитории отсутствует, поэтому сервис `web`, его порт и URL API для браузера **отложены** до появления frontend; требования раздела «Web frontend (`web`)» и критерий приёмки 4 пока не применяются. Liquibase-задача разделена на два одноразовых сервиса: `bootstrap` (роли/схемы от локального admin) и `migrate` (схема от `decks_migrator`).
 
@@ -42,7 +44,7 @@
 
 ### Web frontend (`web`)
 
-> Отложено: frontend в репозитории пока нет; текущий Compose — backend-only.
+> Реализовано (D-037): образ `modules/decks/frontend/Dockerfile` (сборка Vite → статика в nginx, без проксирования API), сервис `web` на `127.0.0.1:${DECKS_WEB_PORT:-8080}`, стартует после healthy `api`. Адрес API для браузера — `DECKS_WEB_API_BASE_URL` (по умолчанию опубликованный адрес API), записывается в `/config.js` при старте контейнера. API разрешает origin фронтенда через явный allowlist `DECKS_CORS_ALLOWED_ORIGINS`.
 
 - Собирается из исходников frontend в репозитории.
 - Отдаёт веб-приложение на опубликованном локальном порту.
