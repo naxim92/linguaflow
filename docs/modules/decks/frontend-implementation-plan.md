@@ -26,6 +26,8 @@ This plan is separate from [`implementation-plan.md`](./implementation-plan.md),
 - **E2E:** Playwright Test in Chromium for a browser-level welcome-screen smoke flow. Mock HTTP responses deterministically at the browser boundary; cover only the welcome screen in this phase. Playwright is a browser test runner with isolated tests and browser automation ([documentation](https://playwright.dev/docs/intro)).
 - **Test-first phase boundary:** the test-only task has scaffolded the test tooling and written component, integration, and E2E tests for the welcome/practice-start screen. The current implementation task makes only those welcome-screen assertions pass. Do not implement card practice, progress history, or their tests in this handoff.
 
+Tests for card practice and progress history are complete in the separate [`frontend-remaining-screens-test-handoff.md`](./frontend-remaining-screens-test-handoff.md). Their screen implementations remain separate follow-up tasks and do not widen the current welcome-screen implementation scope.
+
 ### Welcome-screen test scope
 
 The welcome screen is the previously agreed practice-start screen. Tests may cover:

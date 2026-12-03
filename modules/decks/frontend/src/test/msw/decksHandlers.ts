@@ -40,7 +40,7 @@ function isProblem<T>(reply: Reply<T>): reply is { problem: Problem } {
   return typeof reply === 'object' && reply !== null && 'problem' in reply;
 }
 
-async function record(requests: RecordedRequest[], request: Request): Promise<void> {
+export async function record(requests: RecordedRequest[], request: Request): Promise<void> {
   const url = new URL(request.url);
   const text = request.method === 'GET' ? '' : await request.clone().text();
   requests.push({

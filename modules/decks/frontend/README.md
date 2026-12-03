@@ -4,9 +4,12 @@ Standalone React + TypeScript + Vite client for the Decks module. Design:
 [`docs/modules/decks/frontend.md`](../../../docs/modules/decks/frontend.md); plan:
 [`frontend-implementation-plan.md`](../../../docs/modules/decks/frontend-implementation-plan.md).
 
-**Status:** test-first phase. The welcome (practice-start) screen tests are written; the screen,
-the HTTP adapter (`src/api/client.ts`) and start/resume navigation are stubs, so the welcome tests
-are expected to fail until the welcome-screen implementation task.
+**Status:** test-first phase. Tests are written for the welcome (practice-start), card-practice and
+progress-history screens; the screens, the HTTP adapter (`src/api/client.ts`) and navigation are
+stubs, so these tests are expected to fail until each screen's implementation task.
+
+Routes (D-036): welcome at `/`, card practice at `/sessions/{sessionId}`, progress history at
+`/progress`. `App.tsx` only maps the path to the screen stub.
 
 ## Requirements
 
@@ -64,4 +67,47 @@ provide:
 `onResumeSession(sessionSummary)`; integration tests assert these callbacks receive the API
 session / session summary. E2E stops at the same boundary: start must send `POST /sessions` with
 the selected filters, and resume must not send `POST /sessions`. Routes after start/resume belong
-to the later card-practice task; card practice and history are not tested in this phase.
+to the later card-practice task.
+
+## Card-practice test contract
+
+`CardPracticeScreen` takes `api: CardPracticeApi` and `sessionId`. Tests: `CardPracticeScreen.test.tsx`,
+`CardPracticeScreen.integration.test.tsx`, `e2e/card-practice.spec.ts`; shared queries in
+`src/test/cardPracticeUi.ts`.
+
+- On entry it calls `GET /sessions/{id}` first. An `awaiting_answer` current card is shown without
+  `POST next-card`; a null current card is reserved with `POST next-card`; an `assessed` current card
+  goes straight to rating (no second answer). After an uncertain `next-card` failure, _Retry_
+  re-reads the session before it may reserve again.
+- The card prompt is shown as its own text; a `textbox` named _answer_/_translation_ and a `button`
+  _Submit_/_Check_. The typed text is sent unchanged. While the answer is being saved the button is
+  disabled.
+- `region` named _assessment_ shows the backend outcome as text (_exact_, _near_/_almost_,
+  _incorrect_/_wrong_) and the backend canonical answer. Neither appears before assessment or on
+  the next card.
+- `group` named _difficulty_ with `button`s whose names start with 1–5. No enabled _Next
+  card_/_Continue_ action until the rating is saved; after it the screen advances on its own or
+  through that action (tests accept either). No _skip_ button or link.
+- Failed saves show an `alert`; the typed answer / rating step stay. Retrying (a _Retry_/_Try
+  again_ button, or the same control again) re-sends the identical payload; answers reuse the same
+  `Idempotency-Key`. A new card gets a new key.
+- Terminal results: _Session complete_, _Daily limit reached_, _No matching words_ (each distinct).
+- `status` _loading_ while loading; `alert` + _Retry_/_Try again_ on load errors.
+
+## Progress-history test contract
+
+`ProgressScreen` takes `api: ProgressApi`. Tests: `ProgressScreen.test.tsx`,
+`ProgressScreen.integration.test.tsx`, `e2e/progress.spec.ts`; shared queries in `src/test/progressUi.ts`.
+
+- `radio`s _Day_, _Week_, _Month_; _Day_ is checked initially. Each selection requests
+  `GET /progress?period=<period>`.
+- `region` named _summary_ shows `label … value` text for _Attempts_, _Successful (attempts)_,
+  _Exact_, _Near_, _Incorrect_, _Success rate_ (percent) and _Mean/Average difficulty_, all from
+  the API response.
+- Null success rate / mean difficulty are shown as not available (for example _—_), never as `0%`,
+  `NaN` or `null`; zero attempts shows text such as _No attempts_.
+- `status` _loading_ while loading; `alert` + _Retry_/_Try again_ on errors (retries the selected
+  period).
+
+E2E runs against the Vite dev server in React StrictMode; repeated idempotent `GET`s are tolerated,
+but duplicated writes (`POST`/`PUT`) fail the tests.

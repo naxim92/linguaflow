@@ -1,11 +1,18 @@
 import type { LearnerContext } from '../context/learnerContext';
 import type {
+  AnswerAssessment,
   AvailableFilters,
   DailyBatchStatus,
+  NextCardResult,
+  ProgressPeriod,
+  ProgressSummary,
+  Rating,
   Session,
   SessionFilters,
   SessionStatus,
   SessionSummary,
+  SetRatingRequest,
+  SubmitAnswerRequest,
 } from './types';
 
 /**
@@ -24,6 +31,38 @@ export interface DecksApi {
   createSession(filters: SessionFilters): Promise<Session>;
 }
 
+/**
+ * Decks API operations used by the card-practice screen. Same headers and
+ * error behavior as `DecksApi`.
+ *
+ * `submitAnswer` sends `idempotencyKey` as the `Idempotency-Key` header and
+ * `request` as the JSON body unchanged. The caller owns the key: a retry of an
+ * unconfirmed answer must pass the same key with the identical card and body.
+ */
+export interface CardPracticeApi {
+  /** `GET /sessions/{sessionId}`. */
+  getSession(sessionId: string): Promise<Session>;
+  /** `POST /sessions/{sessionId}/next-card`. */
+  reserveNextCard(sessionId: string): Promise<NextCardResult>;
+  /** `POST /cards/{cardId}/answer`. */
+  submitAnswer(
+    cardId: string,
+    request: SubmitAnswerRequest,
+    idempotencyKey: string,
+  ): Promise<AnswerAssessment>;
+  /** `PUT /cards/{cardId}/rating`. */
+  setCardRating(cardId: string, request: SetRatingRequest): Promise<Rating>;
+}
+
+/** Decks API operations used by the progress-history screen. */
+export interface ProgressApi {
+  /** `GET /progress?period=...`. */
+  getProgress(period: ProgressPeriod): Promise<ProgressSummary>;
+}
+
+/** The full Decks HTTP adapter returned by `createDecksApi`. */
+export type DecksHttpApi = DecksApi & CardPracticeApi & ProgressApi;
+
 export interface DecksApiOptions {
   /** Base URL of the versioned Decks API, for example `/api/v1/decks`. */
   baseUrl: string;
@@ -36,14 +75,20 @@ function notImplemented(operation: string): never {
 
 /**
  * Test-first scaffold: the HTTP adapter is implemented together with the
- * welcome screen. Until then every operation throws.
+ * welcome, card-practice and progress-history screens. Until then every
+ * operation throws.
  */
-export function createDecksApi(options: DecksApiOptions): DecksApi {
+export function createDecksApi(options: DecksApiOptions): DecksHttpApi {
   void options;
   return {
     getDailyBatch: () => notImplemented('getDailyBatch'),
     getAvailableFilters: () => notImplemented('getAvailableFilters'),
     listSessions: () => notImplemented('listSessions'),
     createSession: () => notImplemented('createSession'),
+    getSession: () => notImplemented('getSession'),
+    reserveNextCard: () => notImplemented('reserveNextCard'),
+    submitAnswer: () => notImplemented('submitAnswer'),
+    setCardRating: () => notImplemented('setCardRating'),
+    getProgress: () => notImplemented('getProgress'),
   };
 }
