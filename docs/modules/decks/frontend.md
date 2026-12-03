@@ -1,8 +1,8 @@
 # Decks — web frontend design
 
-**Status:** `DRAFT`
+**Status:** `READY FOR CLAUDE`
 
-Implementation work is outlined in [`frontend-implementation-plan.md`](./frontend-implementation-plan.md) (`READY FOR REVIEW`).
+Implementation work is outlined in [`frontend-implementation-plan.md`](./frontend-implementation-plan.md) (`READY FOR CLAUDE`), scoped to the welcome/practice-start screen.
 
 ## Proposed stack and boundary
 

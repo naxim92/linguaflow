@@ -1,5 +1,7 @@
 # Claude Code handoff — Decks welcome-screen tests
 
+**Status:** `DONE`
+
 ## Objective
 
 Implement the frontend test harness and write test-first coverage for the Decks welcome/practice-start screen, using the approved test stack in [`frontend-implementation-plan.md`](./frontend-implementation-plan.md).

@@ -98,4 +98,4 @@ Not done in the backend test plan: the CT-14 concurrency test (it needs committe
 
 ## Handoff gate
 
-**Current state:** The initial test-harness handoff is complete. The Decks API and local backend launch are implemented; the broader backend plan remains `IN REVIEW` for CT-14. Frontend implementation is still deferred.
+**Current state:** The initial test-harness handoff is complete. The Decks API and local backend launch are implemented; the broader backend plan remains `IN REVIEW` for CT-14. The frontend has a separate [implementation plan](./frontend-implementation-plan.md) marked `READY FOR CLAUDE`, scoped to the welcome/practice-start screen; card practice and history remain later tasks.

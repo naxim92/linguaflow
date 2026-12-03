@@ -1,6 +1,6 @@
 # Decks — brief
 
-**Status:** `DRAFT`
+**Status:** `READY FOR CLAUDE`
 
 ## User and problem
 

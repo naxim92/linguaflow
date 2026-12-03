@@ -1,10 +1,10 @@
 # Decks — frontend implementation plan
 
-**Status:** `READY FOR REVIEW`
+**Status:** `READY FOR CLAUDE`
 
 ## Handoff scope
 
-Implement the minimum working Decks web prototype using React, TypeScript, and Vite. The prototype contains three screens: practice start, card practice, and progress history. It uses the existing Decks API and does not implement authentication, user settings, vocabulary management, answer evaluation, or scheduling.
+Implement the minimum working Decks web prototype using React, TypeScript, and Vite. **This handoff covers only the welcome/practice-start screen.** Card practice, progress history, and production deployment are later separate tasks. The frontend uses the existing Decks API and does not implement authentication, user settings, vocabulary management, answer evaluation, or scheduling.
 
 This plan is separate from [`implementation-plan.md`](./implementation-plan.md), which records backend and API test work. The frontend requirements are in [`frontend.md`](./frontend.md), the wire contract is [`openapi.yaml`](./openapi.yaml), and module behavior is in [`spec.md`](./spec.md).
 
@@ -24,7 +24,7 @@ This plan is separate from [`implementation-plan.md`](./implementation-plan.md),
 - **Integration tests:** Vitest + MSW. Exercise the welcome screen, its data-loading/API adapter, and real HTTP request construction together while intercepting requests at the network boundary. Cover successful data, empty data, and API failures ([MSW documentation](https://mswjs.io/docs/)).
 - **Contract checks:** the existing Python contract suite remains the authoritative OpenAPI validation; do not duplicate it in JavaScript. Generate TypeScript API types from `openapi.yaml` with `openapi-typescript` and run TypeScript checks so frontend request/response use stays aligned with the contract ([openapi-typescript](https://openapi-ts.dev/)).
 - **E2E:** Playwright Test in Chromium for a browser-level welcome-screen smoke flow. Mock HTTP responses deterministically at the browser boundary; cover only the welcome screen in this phase. Playwright is a browser test runner with isolated tests and browser automation ([documentation](https://playwright.dev/docs/intro)).
-- **Test-first phase boundary:** the immediate test task scaffolds the test tooling and writes component, integration, and E2E tests for the welcome/practice-start screen only. It may add minimal application and component stubs so the suite runs, but it must not implement the screen's behavior. The expected feature assertions should fail until the next implementation task. Do not create card-practice or progress-history tests in this phase.
+- **Test-first phase boundary:** the test-only task has scaffolded the test tooling and written component, integration, and E2E tests for the welcome/practice-start screen. The current implementation task makes only those welcome-screen assertions pass. Do not implement card practice, progress history, or their tests in this handoff.
 
 ### Welcome-screen test scope
 
@@ -41,7 +41,7 @@ The tests stop at the welcome screen's start/resume action boundary. They do not
 
 ## Ordered implementation tasks
 
-### 1. Scaffold the frontend package
+### 1. Scaffold the frontend package — complete
 
 - Add a standalone React + TypeScript + Vite application in `modules/decks/frontend`.
 - Add strict TypeScript settings, formatting/lint commands, Vitest with React Testing Library, MSW, and Playwright. Keep frontend dependencies and commands separate from the Python backend.
@@ -49,28 +49,27 @@ The tests stop at the welcome screen's start/resume action boundary. They do not
 - Add a small app shell with routes/navigation for Practice, History, and return-to-practice behavior.
 - Keep the API base URL configurable. Use a Vite development proxy for `/api/v1/decks` and `/health` during local development; ensure the built static app can receive its API base URL from deployment configuration.
 
-**Check:** clean dependency install, typecheck, lint, and production build succeed; the frontend can be built without building the API image.
+**Check (reported by Claude Code):** clean dependency install, typecheck, lint, and production build succeeded with Node 24.23.0. The frontend can be built without building the API image.
 
-### 2. Add the request-context and API client boundary
+### 2. Add the request-context and API client boundary — current task
 
 - Define a typed context adapter for user identity, learning language, interface locale, and CEFR level. Use replaceable development values until the hosting app/account module provides them.
 - Derive `X-Device-Timezone` with the browser's IANA timezone and `X-Local-Date` from the current date in that timezone. Recompute these for requests rather than caching yesterday's date across a local midnight.
 - Implement a typed API client from `openapi.yaml` (generated types or maintained types checked against the contract) that sends the common headers consistently and handles Problem Details by HTTP status and `code`.
-- Keep answer text unchanged. Generate one idempotency key per answer submission and reuse that key and exact payload for retries.
 - Configure local proxying so browser requests work without opening the API to arbitrary origins. If production uses a separate frontend/API origin, add an explicit configurable CORS allowlist to the backend as part of deployment wiring.
 
-**Check:** client tests cover header construction, local date/timezone, Problem Details parsing, API base configuration, and stable idempotency key reuse on retry.
+**Check:** welcome-screen integration tests cover header construction, local date/timezone, Problem Details parsing, API base configuration, and the required welcome endpoint requests. Answer idempotency is tested with the later card-practice task.
 
-### 3. Test-first welcome-screen phase (immediate task)
+### 3. Test-first welcome-screen phase — complete
 
 - Add component tests for welcome-screen content and user actions, integration tests using MSW for the daily-batch, filters, sessions, and create-session requests, and Playwright E2E coverage for the browser welcome screen.
 - Add only a minimal application shell and empty welcome-screen stub needed to execute the test suite. Leave the feature assertions failing red until the separate welcome-screen implementation task.
 - Do not implement the practice-start screen, card screen, history screen, or user preference UI in this task.
 - Keep API contract verification in the existing backend contract suite; this phase checks generated frontend types rather than creating a duplicate OpenAPI validator.
 
-**Check:** `npm run test:unit` and `npm run test:e2e` execute and show only the expected red welcome-screen behavior assertions; API type generation and `npm run typecheck` succeed. Report the expected failing cases explicitly.
+**Check (reported by Claude Code):** API type generation, typecheck, lint, format check, and build pass. `npm run test:unit` executes 24 tests (13 component, 11 integration) and all 24 fail on missing welcome UI; `npm run test:e2e` executes three Chromium tests and all three fail on missing welcome UI. As a control, a temporary implementation passed all 27 tests and was removed. No test collection, type, or browser-launch failures remain.
 
-### 4. Build the practice start screen (separate follow-up task)
+### 4. Implement the welcome/practice-start screen — current task
 
 - Load and display today's quota using `GET /daily-batch`.
 - Load available tags and parts of speech using `GET /filters`.
@@ -80,7 +79,7 @@ The tests stop at the welcome screen's start/resume action boundary. They do not
 
 **Check:** screen tests cover initial load, session resume, filtered and unfiltered session creation, no unfinished sessions, exhausted quota, and API errors.
 
-### 5. Build the card-practice flow (later separate task)
+### 5. Build the card-practice flow (later separate task; out of current scope)
 
 - On session entry or resume, fetch the session state with `GET /sessions/{sessionId}` before reserving another card. This recovers a card when a previous `next-card` response was lost.
 - Reserve a card with `POST /sessions/{sessionId}/next-card`. Render terminal results distinctly: session complete, daily limit reached, or no matching words.
@@ -91,7 +90,7 @@ The tests stop at the welcome screen's start/resume action boundary. They do not
 
 **Check:** flow tests cover exact/near/incorrect rendering, canonical answer, rating required before advance, no skip action, retry behavior, response-loss recovery, resume states, and each terminal result.
 
-### 6. Build the progress history screen (later separate task)
+### 6. Build the progress history screen (later separate task; out of current scope)
 
 - Add day, week, and month selectors backed by `GET /progress?period=...`.
 - Present attempt counts, outcomes, success rate, and mean difficulty from the API response; do not calculate alternative progress metrics in the UI.
@@ -107,7 +106,7 @@ The tests stop at the welcome screen's start/resume action boundary. They do not
 
 **Check:** automated accessibility checks cover key routes; manual keyboard and responsive review is recorded in the handoff.
 
-### 8. Package and run the prototype locally
+### 8. Package and run the full prototype locally (later separate task)
 
 - Add a separate frontend Docker image that serves the production build as static files.
 - Add a real `web` service to `compose.yaml` with a documented loopback URL and API configuration. Keep the API/database services and dev-only identity behavior as documented.
@@ -128,4 +127,4 @@ The tests stop at the welcome screen's start/resume action boundary. They do not
 
 ## Handoff gate
 
-This plan is ready for review, not yet marked `READY FOR CLAUDE`. The user has explicitly authorized a separate Claude Code task to implement the welcome-screen test harness and red tests; that task must not implement screen behavior. Before the later full frontend handoff, review the plan and frontend design together and confirm the deployment API-origin strategy. Implementation follows the repository's test-first workflow and reports exact commands and results.
+The user has approved the product behavior and explicitly requested that the relevant statuses be moved to `READY FOR CLAUDE`. This handoff is ready to implement the request-context/API client boundary and welcome/practice-start screen only. Card practice, history, CORS/deployment wiring, and the full Compose web service remain later tasks. Follow the repository's test-first workflow; make the 24 component/integration tests and three Playwright tests pass without adding tests for later screens.

@@ -1,6 +1,6 @@
 # Decks — decisions
 
-**Status:** `DRAFT`
+**Status:** `READY FOR CLAUDE`
 
 | ID | Decision | Rationale |
 | --- | --- | --- |

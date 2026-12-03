@@ -1,6 +1,6 @@
 # Decks — module specification
 
-**Status:** `DRAFT`
+**Status:** `READY FOR CLAUDE`
 
 ## Purpose and terminology
 
