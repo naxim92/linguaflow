@@ -1,0 +1,9 @@
+node_modules/
+dist/
+*.tsbuildinfo
+# Generated from docs/modules/decks/openapi.yaml by `npm run api:generate`.
+src/api/generated/
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
